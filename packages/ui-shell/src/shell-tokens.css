@@ -1,0 +1,78 @@
+/*
+ * 统一壳令牌补齐层（@mrp/ui-shell）。
+ *
+ * ## 为什么需要这个文件
+ *
+ * S02 的壳样式（`AppShell.module.css`，675 行）消费 `--fde-*` 令牌族。BHMRP 的
+ * `packages/ui/src/styles/kevinui.css` **已经自建了 `--fde-*` → `--aui-*` 的色桥**（23 个令牌，
+ * 全仓 137 处命中），但只覆盖了颜色/圆角/背景/边框族；S02 样式还用到 17 个 BHMRP 侧**未定义**的
+ * 令牌（间距、字号、字重、发丝线、两个文字色、一个控件悬停色）。
+ *
+ * 逐令牌核对方式（脚本比对，非目测）：取 S02 `AppShell.module.css` 里全部 `var(--fde-*)` 共 31 个，
+ * 与 `kevinui.css` 的 `--fde-*` 定义集求差 → 缺 17 个，即本文件补齐的那些。
+ *
+ * ## 取值原则（「样式循 S02、token 服从 MRP」的落地口径）
+ *
+ * 1. **间距 / 字号 / 字重**：照抄 S02 `src/styles/app-tokens.css` 的刻度值（4/8/12/16/20/24px、
+ *    10/12/13px、500/600）。这些是设计系统刻度，不是 S02 业务色，抄刻度不会带来观感漂移。
+ *    与 MRP `layout.css:17` 声明的「10px 节奏」不冲突：`--fde-space-*` 是通用间距档，
+ *    MRP 的 10px 是 gap 专用档，两者并存、各管各的作用域。
+ * 2. **颜色类一律路由到 `--aui-*`，不抄 S02 的硬编码 hex**。S02 的 `--fde-text-strong: #0f1115`、
+ *    `--fde-text-faint: #9aa0a8`、`--fde-bg-control-hover: #eaecf0` 是它**浅色定稿**的字面值；
+ *    抄过来会在 MRP 暗色主题（`:root[data-theme="dark"]` 翻转 `--aui-*`）下直接塌成深色底上的深字。
+ *    改路由后暗色自动跟随，与 `kevinui.css` 既有 23 个令牌同一套语言。
+ * 3. **`--fde-hairline` 取 1px，不取 S02 的 0.5px**：MRP 既有边框一律 `1px solid var(--aui-border)`
+ *    （`layout.css:56,492,526,537`），0.5px 在非 Retina 屏上会渲染成 0 或抖动，且与 MRP 现有
+ *    边框粗细不一致（会出现两种发丝线语言）。
+ *
+ * ## 冲突与升级注意
+ *
+ * 本文件用 `:root` 全局声明。因 `kevinui.css` **不定义**这 17 个，当前无重复定义。
+ * 若今后 BHMRP 把其中某个令牌收进 `kevinui.css`，**请删掉本文件里的对应行**（后写者胜，
+ * 留着会让「令牌只有一处定义」的口径失效）。
+ */
+
+:root {
+  /* ── 发丝线与控件悬停（颜色类：路由到 --aui-*，暗色自动跟随） ── */
+  --fde-hairline: 1px;
+  /* 与既有 --fde-bg-hover（ink 5%）同语言、深一档：选中/悬停的控件面 */
+  --fde-bg-control-hover: color-mix(in srgb, var(--aui-ink) 8%, transparent);
+  /* S02 原值 #0f1115；MRP 的 --fde-text 已是 var(--aui-ink)，"strong" 同义 → 直接复用 */
+  --fde-text-strong: var(--aui-ink);
+  /* S02 原值 #9aa0a8；MRP 令牌里最接近的弱文字是 placeholder */
+  --fde-text-faint: var(--aui-placeholder);
+  --fde-font-mono: var(--aui-font-mono);
+
+  /* ── 字号阶梯（照抄 S02 app-tokens.css 刻度） ── */
+  --fde-font-size-2xs: 10px;
+  --fde-font-size-xs: 12px;
+  --fde-font-size-sm: 13px;
+  --fde-font-size-base: 13px;
+
+  /* ── 字重（照抄 S02 app-tokens.css 刻度） ── */
+  --fde-font-weight-medium: 500;
+  --fde-font-weight-semibold: 600;
+
+  /* ── 间距档（照抄 S02 app-tokens.css 刻度；只用 1–6，S02 的 8 号档本壳未用到） ── */
+  --fde-space-1: 4px;
+  --fde-space-2: 8px;
+  --fde-space-3: 12px;
+  --fde-space-4: 16px;
+  --fde-space-5: 20px;
+  --fde-space-6: 24px;
+}
+
+/*
+ * 统一壳自有几何令牌（MRP 专属，S02 无对应物）。
+ *
+ * `--mrp-shell-rail-w: 264px` 是**服从 MRP IA 基线**的关键一处：S02 的 Rail 展开宽 208px，
+ * 但 `11-顶栏导航IA规范.md` 顶部 2026-12-10「决策撤销」声明把 MRP 线定为
+ * **264px 左侧栏常驻**（`layout.css:499-505` 的 `.mrp-shell--side` 同值），且该声明优先级高于全文。
+ * → 交互形态照搬 S02（可折叠 + 收起成图标条），**展开宽度用 MRP 的 264**。
+ * 收起宽 56px 与顶栏高 56px 取 S02 值；顶栏高同时与 MRP 既有 `--mrp-topbar-h: 56px` 同值，不产生第二种顶栏高度。
+ */
+:root {
+  --mrp-shell-rail-w: 264px;
+  --mrp-shell-rail-collapsed-w: 56px;
+  --mrp-shell-topbar-h: 56px;
+}

@@ -1,0 +1,105 @@
+/*
+ * 账号菜单样式 —— 源自 S02 `src/components/AccountMenu.module.css`。
+ *
+ * 令牌差异（与壳主样式同源的坑）：S02 原件用 `--fde-shadow-lg`，**BHMRP 未定义**
+ * （`kevinui.css` 的 23 个 `--fde-*` 里没有阴影族）→ 直接换 MRP 既有的 `--aui-shadow-popover`，
+ * 并保留 S02 的字面兜底值（令牌缺失时不至于变成无阴影的裸菜单）。
+ * `.errorLine` 用的 `--dsh-color-danger` 是 S02 摘掉 dsh 依赖前的遗留变量，BHMRP 也没有
+ * → 换 `--fde-color-danger`（BHMRP 已定义 = `var(--aui-danger)`）。
+ * 其余（`.wrap`/`.menu`/`.item`/`.infoGrid`）令牌 BHMRP 全部齐备，照搬。
+ */
+
+.wrap {
+  position: relative;
+}
+
+.menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 60;
+  margin: 0;
+  padding: 4px;
+  min-width: 148px;
+  list-style: none;
+  background: var(--fde-bg-surface, var(--aui-surface));
+  border: var(--fde-hairline) solid var(--fde-border);
+  border-radius: var(--fde-radius-md);
+  box-shadow: var(--aui-shadow-popover, 0 8px 24px rgba(0, 0, 0, 0.12));
+}
+
+.item {
+  display: block;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  background: none;
+  color: var(--fde-text-strong);
+  border-radius: var(--fde-radius-sm);
+  font: inherit;
+  font-size: var(--fde-font-size-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.item:hover {
+  background: var(--fde-bg-hover);
+}
+
+.item:focus-visible {
+  outline: none;
+  background: var(--fde-bg-hover);
+  box-shadow: inset 0 0 0 2px var(--fde-color-action);
+}
+
+/* 菜单项说明行（如「缓做」原因），弱化处理，不与主文案抢视觉 */
+.itemNote {
+  display: block;
+  margin-top: 2px;
+  color: var(--fde-text-faint);
+  font-size: var(--fde-font-size-2xs);
+}
+
+.infoGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 16px;
+  margin: 0;
+}
+
+.infoGrid dt {
+  color: var(--fde-text-muted);
+  font-size: var(--fde-font-size-xs);
+}
+
+.infoGrid dd {
+  margin: 2px 0 0;
+  color: var(--fde-text-strong);
+  font-size: var(--fde-font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+/* 权限位是长数组，单独占满一行并允许换行，避免把两列网格撑破 */
+.infoWide {
+  grid-column: 1 / -1;
+}
+/* item 27：未登录账号区是明确的登录入口（不再是点了没反应的「·」占位） */
+.loginLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--fde-space-2);
+  height: 40px;
+  padding: 2px 6px;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--fde-radius-sm);
+}
+
+.loginLink:hover {
+  background: var(--fde-bg-hover);
+}
+
+.loginLink:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--fde-color-action);
+}

@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node"],
+    "baseUrl": "../..",
+    "paths": {
+      "@mrp/core": ["packages/core/src/index.ts"],
+      "@mrp/core/*": ["packages/core/src/*"],
+      "@mrp/data": ["packages/data/src/index.ts"],
+      "@mrp/data/*": ["packages/data/src/*"]
+    }
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts"]
+}

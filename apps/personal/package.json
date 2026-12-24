@@ -1,0 +1,9 @@
+{
+  "name": "@mrp/personal",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "seed:dev": "tsx tools/seed-dev.ts"
+  }
+}

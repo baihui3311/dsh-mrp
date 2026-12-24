@@ -1,0 +1,136 @@
+/*
+ * KevinUI / affectUI 设计令牌面板 —— 从 KevinUI 仓库 apps/site/src/styles/reference-tokens.css 原样截取（库层）。
+ * clean 为默认外观；[data-look="classic"] 切换 classic；暗色由 :root[data-theme="dark"] / :root.dark 翻转。
+ * 请勿手改数值：需要更新时重新从仓库同步。
+ *
+ * ⚠️ **三处已按用户裁决有意偏离上游（2026-12-16 · S02 统一壳收口批，见 `30-output/plan/mrp-dual-edition/21-S02统一壳迁移方案.md` §9）**：
+ *   ① `--aui-font`（clean 与 classic 两块都改）→ **中文优先字体栈**（上游是 Inter 优先，中文走系统兜底，
+ *      在 Windows/鸿蒙上中文与英文不同源、字重发虚）；取值逐字来自 S02 `src/lib/kevinui/affectui-tokens.css:17`；
+ *   ② `--aui-muted` 0.45 → **0.55**（上游浅色弱化文字偏淡，与 S02 定稿不一致；0.55 对白底对比度约 4.8:1，
+ *      比 0.45 的约 4.0:1 **更接近 WCAG AA**，属改善而非回归）；取值来自同文件 `:25`；
+ *   ③ `--aui-border` 0.08 → **0.1**（上游浅色描边过淡，卡片/表格分界在浅色屏上几乎看不见）；取值来自同文件 `:30`。
+ * **从上游重新同步时，这三处不得被静默覆盖**；若要回退，请走用户裁决而不是顺手改回。
+ *
+ * 同源差异但**本批未纳入裁决范围**（保持上游值，登记备查）：`--aui-font-mono`（上游 S02 是 SF Mono/JetBrains 栈）、
+ * `--aui-placeholder`（MRP 0.3 / S02 0.55）、`--aui-border-strong`（MRP 浅色 0.13 / S02 0.16；暗色 0.22 / S02 0.20）。
+ * 暗色块的 `--aui-muted`（0.62）与 `--aui-border`（0.08）**两边本来就一致**，无需改。
+ */
+
+/* ===== 2. LIBRARY --aui-* canonical defaults — CLEAN (site default look) ===== */
+:root {
+  /* 2026-12-16 用户裁决③：中文优先字体栈（逐字取 S02 affectui-tokens.css:17），不再 Inter 优先 */
+  --aui-font: "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "HarmonyOS Sans SC", system-ui, -apple-system, "Segoe UI", Inter, Roboto, sans-serif;
+  --aui-font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --aui-radius: 7px;
+  --aui-radius-sm: 5px;
+  --aui-radius-lg: 10px;
+  --aui-ink: rgba(0, 0, 0, 0.88);
+  /* 2026-12-16 用户裁决③：0.45 → 0.55（S02 affectui-tokens.css:25；对白底对比度约 4.0:1 → 4.8:1） */
+  --aui-muted: rgba(0, 0, 0, 0.55);
+  --aui-placeholder: rgba(0, 0, 0, 0.3);
+  --aui-surface: #ffffff;
+  --aui-subtle: rgba(0, 0, 0, 0.03);
+  --aui-overlay: #ffffff;
+  /* 2026-12-16 用户裁决③：0.08 → 0.1（S02 affectui-tokens.css:30；浅色描边过淡导致卡片/表格分界看不见） */
+  --aui-border: rgba(0, 0, 0, 0.1);
+  --aui-border-strong: rgba(0, 0, 0, 0.13);
+  --aui-primary: rgba(0, 0, 0, 0.88);
+  --aui-on-primary: #ffffff;
+  --aui-focus: rgba(0, 96, 226, 0.7);
+  --aui-danger: #c4320a;
+  --aui-danger-soft: rgba(240, 68, 56, 0.1);
+  --aui-warning: #b25e00;
+  --aui-warning-soft: rgba(242, 138, 46, 0.12);
+  --aui-success: #1e8a4f;
+  --aui-success-soft: rgba(95, 200, 138, 0.14);
+  --aui-info: #0070d6;
+  --aui-info-soft: rgba(1, 144, 254, 0.1);
+  --aui-blue: #0190fe;
+  --aui-green: #5fc88a;
+  --aui-amber: #e8b000;
+  --aui-orange: #f28a2e;
+  --aui-red: #f04438;
+  --aui-pink: #ee3e9e;
+  --aui-purple: #a651f0;
+  --aui-teal: #13b3a0;
+  --aui-cyan: #14b3f0;
+  --aui-shadow-card: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 1px 1px -1px rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --aui-shadow-popover: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 12px 28px -10px rgba(0, 0, 0, 0.18), 0 1px 2px rgba(0, 0, 0, 0.05);
+  --aui-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --aui-text: rgba(0, 0, 0, 0.7);
+}
+
+/* ===== 2. LIBRARY --aui-* canonical defaults — CLASSIC ===== */
+[data-look="classic"] {
+  /* 2026-12-16 用户裁决③：classic 块的字体栈与 clean **同一份**（全量同类实例统一，不留第二套） */
+  --aui-font: "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "HarmonyOS Sans SC", system-ui, -apple-system, "Segoe UI", Inter, Roboto, sans-serif;
+  --aui-font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --aui-radius: 10px;
+  --aui-radius-sm: 7px;
+  --aui-radius-lg: 16px;
+  --aui-ink: #171717;
+  --aui-muted: #8f8f8f;
+  --aui-placeholder: #b5b5b5;
+  --aui-surface: #ffffff;
+  --aui-subtle: #f0f0f0;
+  --aui-overlay: #ffffff;
+  --aui-border: #e6e6e8;
+  --aui-border-strong: #d4d4d8;
+  --aui-primary: #171717;
+  --aui-on-primary: #ffffff;
+  --aui-focus: rgba(0, 96, 226, 0.7);
+  --aui-danger: #c4320a;
+  --aui-danger-soft: rgba(240, 68, 56, 0.1);
+  --aui-warning: #b25e00;
+  --aui-warning-soft: rgba(242, 138, 46, 0.12);
+  --aui-success: #1e8a4f;
+  --aui-success-soft: rgba(95, 200, 138, 0.14);
+  --aui-info: #0070d6;
+  --aui-info-soft: rgba(1, 144, 254, 0.1);
+  --aui-blue: #0190fe;
+  --aui-green: #5fc88a;
+  --aui-amber: #e8b000;
+  --aui-orange: #f28a2e;
+  --aui-red: #f04438;
+  --aui-pink: #ee3e9e;
+  --aui-purple: #a651f0;
+  --aui-teal: #13b3a0;
+  --aui-cyan: #14b3f0;
+  --aui-shadow-card: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 1px 1px -1px rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --aui-shadow-popover: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 12px 28px -10px rgba(0, 0, 0, 0.18), 0 1px 2px rgba(0, 0, 0, 0.05);
+  --aui-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ===== 3. LIBRARY --aui-* dark fallback defaults (representative, harvested) ===== */
+:root[data-theme="dark"], :root.dark {
+  --aui-surface: #1c1c1e;
+  --aui-ink: rgba(255, 255, 255, 0.9);
+  --aui-muted: rgba(255, 255, 255, 0.62);
+  --aui-placeholder: rgba(255, 255, 255, 0.3);
+  --aui-border: rgba(255, 255, 255, 0.08);
+  --aui-primary: rgba(255, 255, 255, 0.92);
+  --aui-on-primary: #161618;
+  --aui-blue: #4fb0fe;
+  --aui-danger: #ff8a7a;
+  --aui-red: #ff6b5f;
+  --aui-focus: rgba(77, 141, 255, 0.8);
+  --aui-subtle: rgba(255, 255, 255, 0.08);
+  --aui-info: #4fb0fe;
+  --aui-green: #5fc88a;
+  --aui-warning: #ffb35c;
+  --aui-shadow-popover: 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 12px 28px -10px rgba(0, 0, 0, 0.6);
+  --aui-amber: #e6c24d;
+  --aui-overlay: #19191b;
+  --aui-shadow-card: 0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+  --aui-info-soft: #0077ff3a;
+  --aui-success-soft: #00f04a1f;
+  --aui-success: #5fc88a;
+  --aui-warning-soft: #fb6a0025;
+  --aui-danger-soft: #ff35232b;
+  --aui-purple: #b98af0;
+  --aui-border-strong: rgba(255, 255, 255, 0.22);
+  --aui-pink: #f06db5;
+  --aui-orange: #f2a15c;
+  --aui-cyan: #5cc6ee;
+  --aui-text: rgba(255, 255, 255, 0.74);
+}

@@ -1,0 +1,34 @@
+# NOTICE —— 第三方与自有组件归属
+
+本仓以 MIT 许可发布（见 `LICENSE`），但**部分目录与传递依赖适用各自条款**，逐项如下。
+
+## 1 · 仓内 vendor 目录
+
+| 目录 | 来源 | 许可 |
+|---|---|---|
+| `packages/ui/src/vendor/kevinui/`（47 文件） | BHMRP 项目自有组件库（内部 Web 工程收编副本，只读） | MIT（目录内 `LICENSE`，Copyright (c) 2026 BHMRP contributors） |
+| `packages/ui/src/vendor/kevinui-screens/`（17 文件） | 同上（kevinui-app 工程组件收编） | MIT（同上） |
+| ~~`screens/src/agent/vendor/affectui/`~~ | ~~affectUI Pro~~（**doc 69b 已替换为自研 MIT 组件 `components/ChatComposerLite` / `ThinkingIndicator`，Pro 件与目录已出仓**） | 例外不再适用；历史登记保留供审计 |
+
+## 2 · 传递依赖（开发链）
+
+- `caniuse-lite`：CC-BY-4.0 —— vite/browserslist 的传递依赖，**不进入构建产物**；
+  依 CC-BY-4.0 要求在此致能归属（© 2026 browserslist）。
+
+## 3 · 全量许可分布（生产 + 开发依赖树）
+
+MIT 81 · Apache-2.0 12 · ISC 5 · BSD-3-Clause 1 · CC-BY-4.0 1
+—— **无 GPL / AGPL / LGPL / SSPL / MPL / EPL**（本仓自有代码与 vendor 例外除外）。
+
+## 4 · 品牌说明
+
+「affectUI」为第三方 registry 品牌（其 10 个组件文件已在 doc 69b 替换为自研 MIT 组件并出仓，历史例外行保留供审计）；
+「kevinui」为本仓 vendor 目录名（源自 BHMRP 自有组件库），非第三方品牌。
+
+## 5 · DeepSeek Harness 插件（tools/dsh-plugin）的安全声明
+
+- DeepSeek Harness（`dsh`）为开发者预览软件，**官方明示未接受安全审计**；
+- BHMRP 插件会把 personal server 作为子进程拉起（含 ERP 内网外呼与许可校验逻辑）；
+- 宿主子进程环境剥除 `KEY|PASSWORD|SECRET|TOKEN` 形态环境变量 ⇒ ERP 凭据默认不可达
+  （ERP 适配器按 fail-closed 拒装配，离线复算验证）；
+- ⇒ 建议运行于沙箱外，或知悉风险后开启；数据落位维持 BHMRP 现路径，不随 Harness profile 迁移。

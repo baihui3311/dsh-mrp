@@ -1,0 +1,118 @@
+{
+  "installedAt": "2026-12-17T14:54:59.647Z",
+  "registry": "https://www.affectui.com/r",
+  "installer": "tools/install-affectui.mjs",
+  "method": "official-registry-http-files",
+  "components": [
+    {
+      "slug": "chat-composer",
+      "title": "Chat Composer",
+      "registryKey": "chat-composer",
+      "schema": "https://ui.shadcn.com/schema/registry-item.json",
+      "dependencies": [],
+      "sourcePath": "registry/chat-composer/chat-composer.tsx",
+      "targetPath": "screens/src/agent/vendor/affectui/chat-composer.tsx",
+      "bytes": 73553,
+      "sha256": "3f8599c11925125469930d6ab32b176224f0a5b9885b34dce2177517fcbee1b8"
+    },
+    {
+      "slug": "ai-answer",
+      "title": "AI Answer",
+      "registryKey": "ai-answer",
+      "schema": "https://ui.shadcn.com/schema/registry-item.json",
+      "dependencies": [],
+      "sourcePath": "registry/ai-answer/ai-answer.tsx",
+      "targetPath": "screens/src/agent/vendor/affectui/ai-answer.tsx",
+      "bytes": 47070,
+      "sha256": "efcfd5758b7f62774bdcd50124e0f04c703b66fca2e97159a54f50f2c4345aee"
+    },
+    {
+      "slug": "thinking-state",
+      "title": "Thinking State",
+      "registryKey": "thinking-state",
+      "schema": "https://ui.shadcn.com/schema/registry-item.json",
+      "dependencies": [],
+      "sourcePath": "registry/thinking-state/thinking-state.tsx",
+      "targetPath": "screens/src/agent/vendor/affectui/thinking-state.tsx",
+      "bytes": 20089,
+      "sha256": "6cb94bc3572f1fa179c35c3e1b2b6eb84676e95ad35829d0883f0783bf285886"
+    },
+    {
+      "slug": "approval-card",
+      "title": "Approval Card",
+      "registryKey": "approval-card",
+      "schema": "https://ui.shadcn.com/schema/registry-item.json",
+      "dependencies": [],
+      "sourcePath": "registry/approval-card/approval-card.tsx",
+      "targetPath": "screens/src/agent/vendor/affectui/approval-card.tsx",
+      "bytes": 33253,
+      "sha256": "ccaab92c38e69c040e236d607d65980b70b11e7d1649a6d55c0b50577899b6d6"
+    },
+    {
+      "slug": "permission-request",
+      "title": "Permission Request",
+      "registryKey": "permission-request",
+      "schema": "https://ui.shadcn.com/schema/registry-item.json",
+      "dependencies": [],
+      "sourcePath": "registry/permission-request/permission-request.tsx",
+      "targetPath": "screens/src/agent/vendor/affectui/permission-request.tsx",
+      "bytes": 36138,
+      "sha256": "53b84142982741175b241de90c508ab46e476513e7f0f05099bad170f90eb2ae"
+    },
+    {
+      "slug": "prompt-library",
+      "title": "Prompt Library",
+      "registryKey": "prompt-library",
+      "schema": "https://ui.shadcn.com/schema/registry-item.json",
+      "dependencies": [],
+      "sourcePath": "registry/prompt-library/prompt-library.tsx",
+      "targetPath": "screens/src/agent/vendor/affectui/prompt-library.tsx",
+      "bytes": 41042,
+      "sha256": "7914621da32a01d0a2b62e067344db918188cfe2429aa510358f8f23bff605dd"
+    },
+    {
+      "slug": "cited-answer",
+      "title": "Cited Answer",
+      "registryKey": "cited-answer",
+      "schema": "https://ui.shadcn.com/schema/registry-item.json",
+      "dependencies": [],
+      "sourcePath": "registry/cited-answer/cited-answer.tsx",
+      "targetPath": "screens/src/agent/vendor/affectui/cited-answer.tsx",
+      "bytes": 35118,
+      "sha256": "da77f5d6a318f78154e5158348709d00488b5639e441d4b0e2e17309a9f43747"
+    },
+    {
+      "slug": "tool-call-card",
+      "title": "Tool Call Card",
+      "registryKey": "tool-call-card",
+      "schema": "https://ui.shadcn.com/schema/registry-item.json",
+      "dependencies": [],
+      "sourcePath": "registry/tool-call-card/tool-call-card.tsx",
+      "targetPath": "screens/src/agent/vendor/affectui/tool-call-card.tsx",
+      "bytes": 31243,
+      "sha256": "6bb552abe963f414e0cba767f5623bc4ac81b0272b8f6b6fafa6197ec4743385"
+    },
+    {
+      "slug": "message-actions",
+      "title": "Message Actions",
+      "registryKey": "message-actions",
+      "schema": "https://ui.shadcn.com/schema/registry-item.json",
+      "dependencies": [],
+      "sourcePath": "registry/message-actions/message-actions.tsx",
+      "targetPath": "screens/src/agent/vendor/affectui/message-actions.tsx",
+      "bytes": 34573,
+      "sha256": "4da6afd9d0e8b33b60838034d84a5394a4c3e401ac6371820feb5bb32b3b523d"
+    },
+    {
+      "slug": "thinking-loader",
+      "title": "Thinking Loader",
+      "registryKey": "thinking-loader",
+      "schema": "https://ui.shadcn.com/schema/registry-item.json",
+      "dependencies": [],
+      "sourcePath": "registry/thinking-loader/thinking-loader.tsx",
+      "targetPath": "screens/src/agent/vendor/affectui/thinking-loader.tsx",
+      "bytes": 13567,
+      "sha256": "526241a3b526d14e38bceb16af274ada7256b04f542da440cdd962c73fd6fc61"
+    }
+  ]
+}

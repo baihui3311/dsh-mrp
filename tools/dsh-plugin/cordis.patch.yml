@@ -1,0 +1,20 @@
+- insert:
+    - id: bhmrp
+      name: ./src/host.ts
+      config:
+        # doc 83 · D-2（真实可跑命令；O-D1 的占位值已替换）：
+        # spawn 目标 = staging 仓 `apps/personal/server/main.ts`（tsx 直跑 TS 源），
+        # **独立实例**：端口 5091、数据目录 .dev-data-dsh（与在跑的 5089/.dev-data 完全隔离，
+        # 避免 SQLite 双进程锁）。tsx 必须绝对路径（seam 的 resolveExecutable 拒绝含分隔符的相对路径）。
+        serverCommand: /Users/zhangkaiwen/BHMRP/bhmrp-opensource/node_modules/.bin/tsx
+        serverArgs:
+          - apps/personal/server/main.ts
+        baseUrl: http://127.0.0.1:5091
+        # 宿主 scrubbedParentEnv 会剥 KEY 形态父环境变量 ⇒ server 必需 env 全部经 config 显式给。
+        # MRP_ERP_CREDENTIAL_KEY 不写在本文件（git 内）——放 gitignored 的 dsh-erp-key.txt（0600）。
+        env:
+          MRP_PERSONAL_PORT: '5091'
+          MRP_PERSONAL_DATA_DIR: /Users/zhangkaiwen/BHMRP/bhmrp-opensource/apps/personal/.dev-data-dsh
+        envFile: /Users/zhangkaiwen/BHMRP/bhmrp-opensource/tools/dsh-plugin/dsh-erp-key.txt
+        # doc 84 · O-D2：MRP 界面投影（/bhmrp/ 静态 + /bhmrp/api 反代 5091）的 dist 目录
+        previewDist: /Users/zhangkaiwen/BHMRP/bhmrp-opensource/tools/dsh-plugin/dist/preview

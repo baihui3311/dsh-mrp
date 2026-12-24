@@ -1,0 +1,23 @@
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--aui-font, system-ui, -apple-system, 'Segoe UI', sans-serif);
+  background: var(--fde-bg-page, #fff);
+  color: var(--aui-ink, rgba(0, 0, 0, 0.88));
+}
+
+/* MRP-05：frost-cloud 作为 40×40 纯容器 */
+.mrp-shell__cloud {
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+
+.mrp-login {
+  min-height: 640px;
+}

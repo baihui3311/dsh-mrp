@@ -1,0 +1,669 @@
+/*
+ * MRP 线样式覆盖层 —— 只覆盖，**不修改 vendor 组件源码**（硬约束）。
+ * 令牌只消费 `--aui-*` / `--fde-*`，不在此重定义数值。
+ */
+
+/* 改造报告遗留项 4：库内 `.ui-stp` / `.ui-dz` 的 max-width: 520px 需放开为 none。
+   bhmrp-web 已在 styles.css:959 以 `.content` 作用域覆盖；MRP 线外壳同样使用 `.content`
+   容器，此处按 MRP 外壳作用域再声明一次，保证收编后行为不丢。 */
+.mrp-shell .content .ui-stp,
+.mrp-shell .content .ui-dz {
+  max-width: none;
+}
+
+/* 遗留项 22：`frost-cloud` 自带持续动效，与「动效 one-shot」偏离。
+   前置 4 已定：沿用登录页现状，不新增动效设计 —— 此处不做任何动效新增，
+   仅保留 prefers-reduced-motion 下的静止兜底（库内已有，不重复定义）。 */
+
+/* 遗留项 23：库 StatCard 在 data-link 模式下只有标题/数值/页脚可点。
+   MRP 线不改动库行为，仅在此约束可点击区域的命中反馈不被裁切。 */
+.mrp-shell .ui-stc[data-link] {
+  position: relative;
+}
+
+/* 许可状态横幅（AUTH-02）挂在全局，位于顶栏之下、内容之上 */
+.mrp-license-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--aui-border);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.mrp-license-banner--warn {
+  background: var(--aui-warning-soft, var(--aui-subtle));
+  color: var(--aui-ink);
+}
+
+.mrp-license-banner--danger {
+  background: var(--aui-danger-soft, var(--aui-subtle));
+  color: var(--aui-ink);
+}
+
+.mrp-license-banner__text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* 只读降级：写操作按钮置灰并给出原因（不隐藏，保留可解释性） */
+.mrp-readonly-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--aui-muted);
+  font-size: 12px;
+}
+
+/* 顶部常驻引导入口 / 示例数据标记（MRP-05 关键交互 ③④） */
+.mrp-shell__notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--aui-border);
+  background: var(--aui-subtle);
+  font-size: 12px;
+  color: var(--aui-muted);
+}
+
+/*
+ * docs/61 P0-3：把 MRP 基线令牌接进厂商卡片。
+ *
+ * 之前 `--mrp-card-pad: 16px` 是**死变量**（全仓只有定义与文件头注释，没有任何规则引用它），
+ * 实测「卡内边距 4px」来自厂商托盘 `.ui-crd { padding: 4px }`，白卡的 16px 走的是另一套
+ * `--ui-crd-pad`。这里只覆盖一个自定义属性（不改 vendor 源码、不改 DOM 结构），
+ * 于是「内容 24 + 卡内 16 = 40」这条基线第一次由规则本身保证。
+ */
+.mrp-shell .ui-crd {
+  --ui-crd-pad: var(--mrp-card-pad);
+}
+
+/*
+ * 卡片框兜底（红线「不许抹卡片框」）。厂商把白卡的框画在 `.ui-crd__card` 的 box-shadow 环上
+ * （外层 `.ui-crd` 是托盘，本就无边框——实测报告量到的 `border: 0px none` 是外层）。
+ * 这里按同一变量再声明一次，防止注入顺序或后续覆盖把框冲掉；不新增第二种视觉。
+ */
+.mrp-shell .ui-crd__card {
+  box-shadow: var(--ui-crd-shadow);
+}
+
+/*
+ * docs/63 P0-3：托盘内缩归零，让卡片框与内容左缘同线。
+ *
+ * 厂商把卡片画成「托盘 `.ui-crd`（padding 4px）+ 白卡 `.ui-crd__card`（padding 16px）」两层，
+ * 于是真实视口下卡片框落在 24+4=28、卡内文字落在 44，
+ * 与用户基线「同屏只许两条竖线 24 / 40」多出第三条线（复测报告量到 43 就是这个 +4）。
+ * 这里把托盘的 4px 内缩与随之多出的圆角一并归零：
+ * 卡片框 = 内容左缘 24，卡内文字 = 24 + `--mrp-card-pad`(16) = 40，**框本身一个像素都没抹**
+ * （框仍由上一条 box-shadow 环保证）。
+ */
+.mrp-shell .ui-crd {
+  padding: 0;
+  --ui-crd-radius: var(--aui-radius-lg, 16px);
+}
+
+/* docs/95 · item 25：MRP-04 `plan-execution` 功能位门禁
+   复用 `.mrp-edition-gate` / `.mrp-topbar__sub-tag` 视觉语言；只消费 `--aui-*` 令牌，不写硬编码色值。 */
+.mrp-plan-execution-gate {
+  margin-bottom: 10px;
+}
+
+.mrp-plan-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mrp-plan-action.is-locked .mrp-topbar__sub-tag {
+  margin-left: 0;
+  color: var(--aui-muted);
+  border-color: var(--aui-border);
+  background: var(--aui-subtle);
+}
+
+/* 1440px / 390px 防横向溢出：长功能位名（如 plan-execution）允许在任意字符处断行 */
+.mrp-shell .mrp-edition-gate,
+.mrp-shell .mrp-edition-gate .mrp-readonly-hint {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ── docs/98 · item 28：MRP-15 AI 建议 / MRP-16 MCP 调用日志 ──
+   只消费 `--aui-*` 令牌（明暗色由 tokens.css 自动翻转），不写硬编码 hex。 */
+
+.mrp-ai-table {
+  min-width: 0;
+  max-width: 100%;
+  cursor: pointer;
+}
+
+.mrp-ai-table .ui-dt {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.mrp-ai-table .ui-dt__scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.mrp-ai-table .ui-dt tbody tr {
+  cursor: pointer;
+}
+
+.mrp-ai-table .ui-dt tbody tr:hover td {
+  background: var(--aui-subtle);
+}
+
+.mrp-ai-table .ui-dt td[data-active] {
+  cursor: pointer;
+}
+
+/* vendor `DataTable` 的 `tagTones` → `--aui-*` 语义色（danger / warning / neutral / success / info） */
+.mrp-ai-table .ui-dt__tag[data-tone='pink'] {
+  background: var(--aui-danger-soft);
+  color: var(--aui-danger);
+  box-shadow: inset 0 0 0 1px var(--aui-border);
+}
+
+.mrp-ai-table .ui-dt__tag[data-tone='amber'] {
+  background: var(--aui-warning-soft);
+  color: var(--aui-warning);
+  box-shadow: inset 0 0 0 1px var(--aui-border);
+}
+
+.mrp-ai-table .ui-dt__tag[data-tone='gray'] {
+  background: var(--aui-subtle);
+  color: var(--aui-muted);
+  box-shadow: inset 0 0 0 1px var(--aui-border);
+}
+
+.mrp-ai-table .ui-dt__tag[data-tone='green'] {
+  background: var(--aui-success-soft);
+  color: var(--aui-success);
+  box-shadow: inset 0 0 0 1px var(--aui-border);
+}
+
+.mrp-ai-table .ui-dt__tag[data-tone='blue'] {
+  background: var(--aui-info-soft);
+  color: var(--aui-info);
+  box-shadow: inset 0 0 0 1px var(--aui-border);
+}
+
+.mrp-ai-table .ui-dt__tag[data-tone='violet'] {
+  background: var(--aui-subtle);
+  color: var(--aui-ink);
+  box-shadow: inset 0 0 0 1px var(--aui-border);
+}
+
+.mrp-filter-bar {
+  min-width: 0;
+  max-width: 100%;
+  margin-bottom: 10px;
+}
+
+.mrp-filter-bar .ui-sel,
+.mrp-filter-bar .ui-txf {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.mrp-table-stack {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.mrp-inline-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: var(--aui-radius);
+  background: var(--aui-primary);
+  color: var(--aui-on-primary);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.mrp-action-message {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--aui-border);
+  border-radius: var(--aui-radius);
+  background: var(--aui-success-soft);
+  color: var(--aui-ink);
+  font-size: 12.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.mrp-mcp-edition-note {
+  padding: 10px 12px;
+  border: 1px solid var(--aui-border);
+  border-radius: var(--aui-radius);
+  background: var(--aui-subtle);
+  color: var(--aui-muted);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.mrp-suggestion-detail,
+.mrp-mcp-detail {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.mrp-detail-section {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.mrp-detail-section__title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--aui-ink);
+}
+
+.mrp-detail-section__head,
+.mrp-detail-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--aui-ink);
+  font-size: 12.5px;
+}
+
+.mrp-detail-kv {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 6px 12px;
+  margin: 0;
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.mrp-detail-kv dt {
+  color: var(--aui-muted);
+}
+
+.mrp-detail-kv dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--aui-ink);
+  overflow-wrap: anywhere;
+}
+
+.mrp-disposition-trace {
+  padding-top: 8px;
+  border-top: 1px solid var(--aui-border);
+}
+
+.mrp-evidence-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  list-style: none;
+}
+
+.mrp-evidence-item {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--aui-border);
+  border-radius: var(--aui-radius);
+  background: var(--aui-subtle);
+}
+
+.mrp-evidence-item__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--aui-ink);
+  font-size: 12.5px;
+}
+
+.mrp-evidence-item__seq {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--aui-info-soft);
+  color: var(--aui-info);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.mrp-evidence-item__content {
+  margin: 0;
+  color: var(--aui-ink);
+  font-size: 12.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.mrp-evidence-item__ref {
+  font-family: var(--aui-font-mono);
+  font-size: 11.5px;
+  color: var(--aui-muted);
+  overflow-wrap: anywhere;
+}
+
+.mrp-calc-process {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--aui-ink);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.mrp-parameter-change {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--aui-border);
+  border-radius: var(--aui-radius);
+  background: var(--aui-success-soft);
+  font-size: 12.5px;
+}
+
+.mrp-change-list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  color: var(--aui-ink);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.mrp-action-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  color: var(--aui-muted);
+  font-size: 12px;
+}
+
+.mrp-dialog-form {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.mrp-mcp-permission-alert {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--aui-danger);
+  border-radius: var(--aui-radius);
+  background: var(--aui-danger-soft);
+  color: var(--aui-ink);
+  font-size: 12.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.mrp-mcp-error-detail {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--aui-warning);
+  border-radius: var(--aui-radius);
+  background: var(--aui-warning-soft);
+  color: var(--aui-ink);
+  font-size: 12.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.mrp-mono {
+  font-family: var(--aui-font-mono);
+  font-size: 12px;
+}
+
+.mrp-code-block {
+  margin: 0;
+  padding: 10px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--aui-border);
+  border-radius: var(--aui-radius);
+  background: var(--aui-subtle);
+  color: var(--aui-ink);
+  font-family: var(--aui-font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+@media (max-width: 520px) {
+  .mrp-detail-kv {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .mrp-detail-kv dd {
+    margin-bottom: 8px;
+  }
+}
+
+/* ── docs/108 · item 37：MRP-01 登录页整屏深色（含深色状态底栏） ──
+   只作用于 `.auth-login` 屏级 class：key-portal 的 `.kp-login` 不命中，登录卡视觉不回归。
+   不改 vendor 源码；`.klogin` 的深色背景/登录面板仍由库内样式提供。 */
+.auth-login {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  background: var(--aui-inverse, rgba(15, 23, 32, 1));
+  color: var(--aui-on-image, rgba(255, 255, 255, 0.96));
+}
+
+/* 登录路由期间 html/body/#root 同步深色，避免回弹/空白处露出浅色底 */
+html:has(.auth-login),
+body:has(.auth-login),
+#root:has(.auth-login) {
+  background: var(--aui-inverse, rgba(15, 23, 32, 1));
+}
+
+/* LocaleScope 壳（kevinui.css 有全局 `.mrp-login { min-height: 640px }`）改为纵向填满 */
+.auth-login > .mrp-login {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* kevinui.css 的 `.auth-login .klogin { min-height: 100dvh }` 会与底栏叠加出整页滚动：
+   改为填满剩余高度、圆角归零；选择器同权重且 overrides.css 加载在 kevinui.css 之后。 */
+.auth-login .klogin {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+  border-radius: 0;
+}
+
+/* 深色状态底栏：作为 flex 兄弟节点排在 klogin 下方，不覆盖 footer/面板 */
+.mrp-login__status {
+  display: grid;
+  flex: 0 0 auto;
+  gap: 6px;
+  padding: 9px 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  background: var(--aui-inverse, rgba(15, 23, 32, 1));
+  color: var(--aui-on-image, rgba(255, 255, 255, 0.96));
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.mrp-login__status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 12px;
+  min-width: 0;
+}
+
+.mrp-login__status-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.mrp-login__status-text {
+  margin: 0;
+  min-width: 0;
+  color: rgba(255, 255, 255, 0.82);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.mrp-login__setup-button {
+  flex: 0 0 auto;
+  min-height: 30px;
+  padding: 4px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  border-radius: var(--aui-radius, 7px);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--aui-on-image, rgba(255, 255, 255, 0.96));
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.mrp-login__setup-button:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.mrp-login__setup-button:focus-visible {
+  outline: 2px solid rgba(77, 141, 255, 0.95);
+  outline-offset: 2px;
+}
+
+/* submitError：深色底栏内的浅色可读错误行（role=alert），不引入浅色卡片/白条 */
+.mrp-login__submit-error {
+  margin: 0;
+  padding: 7px 12px;
+  border: 1px solid rgba(255, 138, 122, 0.42);
+  border-radius: var(--aui-radius, 7px);
+  background: rgba(120, 30, 18, 0.42);
+  color: rgba(255, 214, 208, 0.98);
+  font-size: 12px;
+  line-height: 1.55;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* 1280×720 等矮视口收紧 klogin 纵向留白，确保 + 状态底栏仍无整页滚动 */
+@media (max-height: 780px) {
+  .auth-login .klogin__header {
+    padding-top: 16px;
+    padding-bottom: 16px;
+  }
+
+  .auth-login .klogin__layout {
+    padding-top: 12px;
+    padding-bottom: 14px;
+  }
+
+  .auth-login .klogin__footer {
+    padding-bottom: 12px;
+  }
+}
+
+/* ── UX S0（item 39）：筛选区「更多筛选」折叠（默认只保留 1–2 个高频条件） ── */
+.mrp-more-filters {
+  min-width: 0;
+  color: var(--aui-muted);
+  font-size: 12px;
+}
+
+.mrp-more-filters > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 0 10px;
+  border: var(--fde-hairline, 1px) solid var(--aui-border);
+  border-radius: var(--aui-radius-sm, 6px);
+  background: var(--aui-surface);
+  color: var(--aui-ink);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.mrp-more-filters > summary::-webkit-details-marker {
+  display: none;
+}
+
+.mrp-more-filters > summary::before {
+  content: '▾';
+  font-size: 10px;
+  color: var(--aui-muted);
+  transform: rotate(-90deg);
+  transition: transform 140ms ease;
+}
+
+.mrp-more-filters[open] > summary::before {
+  transform: rotate(0deg);
+}
+
+.mrp-more-filters__body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 12px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: var(--fde-hairline, 1px) solid var(--aui-border);
+  border-radius: var(--aui-radius-sm, 6px);
+  background: var(--aui-surface);
+}
+
+.mrp-more-filters__body .kfilter__field {
+  min-width: 180px;
+}
+
+@media (max-width: 520px) {
+  .mrp-more-filters__body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mrp-more-filters__body .kfilter__field {
+    min-width: 0;
+  }
+}

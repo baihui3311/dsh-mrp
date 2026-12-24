@@ -1,0 +1,783 @@
+/*
+ * MRP 线应用外壳布局（MRP-05）。
+ *
+ * **2026-12-10 决策撤销（`11-顶栏导航IA规范.md` 顶部声明）**：MRP 线默认形态切回
+ * **左侧栏**（`.mrp-shell--side`，264 常驻；主区内容左缘 24、卡内 40，竖线 {24, 40}，
+ * 264 为栏界不考核）。顶栏形态保留为**非默认回退路径**（`AppShell layout="top"`）：
+ * 顶栏几何（56 / 36 / 28 / 999 / 80）只在顶栏模式下考核，代码与样式不删。
+ *
+ * 2026-12-08 顶栏改造时的基线（现仅顶栏模式适用）：
+ *   --mrp-topbar-h   56px   顶栏高（含 1px 下边框）= 胶囊容器 36 + 上下各 10
+ *   --mrp-gutter     24px   内容区左右内边距 → 页面框左缘基线
+ *   --mrp-card-pad   16px   卡片内边距 → 卡内基线 24 + 16 = 40
+ *   --mrp-content-top 24px  顶栏下留白 → 上边界 56 + 24 = 80
+ *   --mrp-pill-h     28px   单颗胶囊高度；--mrp-pillbar-h 36px 容器高度
+ *   --mrp-pill-radius 999px 胶囊圆角（IA 规范 §3 胶囊式）
+ *
+ * 继续有效：10px 节奏、页脚钉底、顶行 32px 动作槽、多块必页签。
+ * 红线：不抹卡片框、不用负 margin、覆盖规则必须收窄作用域。
+ */
+
+:root {
+  --mrp-topbar-h: 56px;
+  --mrp-pillbar-h: 36px;
+  --mrp-pill-h: 28px;
+  --mrp-pill-radius: 999px;
+  --mrp-pill-pad: 13px;
+  --mrp-pill-font: 13px;
+  /* 胶囊容器（次级面）：有容器感，不是白底无框（§3 硬性注意 3） */
+  --mrp-pillbar-bg: rgba(0, 0, 0, 0.045);
+  --mrp-pillbar-border: rgba(0, 0, 0, 0.06);
+  --mrp-pill-hover-bg: rgba(0, 0, 0, 0.06);
+  --mrp-gutter: 24px;
+  --mrp-card-pad: 16px;
+  --mrp-content-top: 24px;
+  --mrp-content-max: 1440px;
+}
+
+/* ── 顶栏模式 ── */
+.mrp-shell--top {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--fde-bg-page, var(--aui-surface));
+  color: var(--aui-ink);
+}
+
+.mrp-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--mrp-topbar-h);
+  padding: 0 var(--mrp-gutter);
+  border-bottom: 1px solid var(--aui-border);
+  background: var(--fde-bg-surface, var(--aui-surface));
+}
+
+.mrp-topbar__brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.mrp-topbar__cloud {
+  width: 28px;
+  height: 28px;
+  display: block;
+  overflow: hidden;
+}
+
+.mrp-topbar__cloud svg {
+  width: 28px;
+  height: 28px;
+  display: block;
+}
+
+.mrp-topbar__spacer {
+  flex: 1 1 auto;
+}
+
+/* 右侧状态区：与主导航同款胶囊语言（§3「一处语言」） */
+.mrp-topbar__status {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mrp-topbar__status :where(.aui-badge, [class*='badge']) {
+  height: var(--mrp-pill-h);
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--mrp-pill-radius);
+  padding: 0 12px;
+  font-size: var(--mrp-pill-font);
+  white-space: nowrap;
+}
+
+.mrp-topbar__status .mrp-topbar__icon {
+  width: var(--mrp-pill-h);
+  height: var(--mrp-pill-h);
+  border-radius: var(--mrp-pill-radius);
+}
+
+.mrp-topbar__logout {
+  height: var(--mrp-pill-h) !important;
+  border-radius: var(--mrp-pill-radius) !important;
+  font-size: var(--mrp-pill-font) !important;
+  padding: 0 var(--mrp-pill-pad) !important;
+}
+
+/* 暗色主题的胶囊容器次级面（对比与浅色系一致，不用白底无框） */
+:root[data-theme='dark'] .mrp-pillbar,
+:root.dark .mrp-pillbar {
+  --mrp-pillbar-bg: rgba(255, 255, 255, 0.07);
+  --mrp-pillbar-border: rgba(255, 255, 255, 0.12);
+  --mrp-pill-hover-bg: rgba(255, 255, 255, 0.1);
+}
+
+/* 主模块：当前项用下划线 + 加重复刻，不用背景色块抢注意力（IA 规范 §3） */
+.mrp-topbar__modules {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mrp-topbar__module-wrap {
+  position: relative;
+}
+
+/* 胶囊容器：圆角 999、内边距 4、项间距 4、次级面背景 */
+.mrp-pillbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--mrp-pillbar-h);
+  padding: 4px;
+  border: 1px solid var(--mrp-pillbar-border);
+  border-radius: var(--mrp-pill-radius);
+  background: var(--mrp-pillbar-bg);
+  min-width: 0;
+}
+
+.mrp-topbar__module {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--mrp-pill-h);
+  padding: 0 var(--mrp-pill-pad);
+  border: 0;
+  border-radius: var(--mrp-pill-radius);
+  background: none;
+  color: var(--aui-muted);
+  font: inherit;
+  font-size: var(--mrp-pill-font);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* hover 只换底色，不改宽度（padding/height 固定 → 无抖动） */
+.mrp-topbar__module:hover {
+  color: var(--aui-ink);
+  background: var(--mrp-pill-hover-bg);
+}
+
+/* 选中态：实心填充胶囊（主色底 + 反色字）。
+   §3 硬性注意 2：**不再叠下划线或左边框**，避免双重选中态。 */
+.mrp-topbar__module.is-active {
+  background: var(--aui-primary);
+  color: var(--aui-on-primary);
+  font-weight: 600;
+}
+
+/* 中等宽度：只显图标 + 首字；宽屏隐藏首字 */
+.mrp-topbar__module-short {
+  display: none;
+}
+
+.mrp-shell--medium .mrp-topbar__module-full {
+  display: none;
+}
+
+.mrp-shell--medium .mrp-topbar__module-short {
+  display: inline;
+}
+
+.mrp-shell--medium .mrp-topbar__cloud,
+.mrp-shell--medium .mrp-topbar__run {
+  display: none;
+}
+
+.mrp-shell--narrow .mrp-topbar__brand,
+.mrp-shell--narrow .mrp-topbar__run {
+  display: none;
+}
+
+/*
+ * docs/63 P0-2：390 一类的窄屏里，右侧状态簇（许可徽标 / 语言 / 主题 / 登出）
+ * 此前既不收缩也不换行（实测 `x=198.5 w=278.7 right=477.2`），把整页顶到
+ * `scrollWidth=477 > innerWidth=390`（7/7 页）。
+ *
+ * 做法是**真的让它放得下**，不是把溢出藏起来：
+ * ① 顶栏允许折行，`height:auto + min-height:56` 保证宽屏仍是 56 的基线；
+ * ② 状态簇整行右对齐并可自身换行；
+ * ③ 徽章取消 `white-space:nowrap`、允许收缩（`min-width:0`），文字换行而不是撑破；
+ * ④ 中间撑开的 spacer 在窄屏隐藏，避免把状态簇顶出屏外。
+ * 全程不使用 `overflow: hidden`（那是掩盖溢出，不是修）。
+ */
+.mrp-shell--narrow .mrp-topbar {
+  flex-wrap: wrap;
+  height: auto;
+  min-height: var(--mrp-topbar-h);
+  row-gap: 8px;
+  padding-block: 8px;
+}
+
+.mrp-shell--narrow .mrp-topbar > * {
+  min-width: 0;
+}
+
+.mrp-shell--narrow .mrp-topbar__spacer {
+  display: none;
+}
+
+.mrp-shell--narrow .mrp-topbar__org {
+  max-width: 100%;
+}
+
+/*
+ * 组织切换（docs/91 · M2 · 决策 4）：外壳「组织」位置由徽标升级为下拉。
+ * 只在装配层传了 `orgContext` 且可切时出现；个人版单组织仍是徽标（不渲染假下拉）。
+ */
+.mrp-shell__org-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--mrp-text-muted, #6b7280);
+}
+
+.mrp-shell__org-switch-label {
+  white-space: nowrap;
+}
+
+.mrp-shell__org-switch select {
+  max-width: 220px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 6px;
+  font-size: 12px;
+  color: inherit;
+  background: var(--mrp-surface, #fff);
+  border: 1px solid var(--mrp-border, #d1d5db);
+  border-radius: 6px;
+}
+
+.mrp-shell__org-switch select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.mrp-shell--narrow .mrp-topbar__status {
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.mrp-shell--narrow .mrp-topbar__status :where(.aui-badge, [class*='badge']) {
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  min-height: var(--mrp-pill-h);
+  padding-block: 4px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.mrp-topbar__menu-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--mrp-pill-h);
+  padding: 0 var(--mrp-pill-pad);
+  border: 1px solid var(--mrp-pillbar-border);
+  border-radius: var(--mrp-pill-radius);
+  background: var(--fde-bg-surface, var(--aui-surface));
+  color: var(--aui-ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+/* 下拉面板：按 PRD 原词分组，单列（条目少，多列反而难扫） */
+.mrp-topbar__panel,
+.mrp-topbar__drawer {
+  white-space: normal; /* 面板内绝不继承 nowrap */
+  border: 1px solid var(--aui-border);
+  border-radius: 12px; /* §3：面板容器 radius 12px，项 radius 999px */
+  background: var(--fde-bg-surface, var(--aui-surface));
+  box-shadow: 0 10px 28px rgb(15 23 42 / 0.14);
+  padding: 8px;
+  display: grid;
+  gap: 2px;
+  max-width: min(84vw, 320px);
+}
+
+.mrp-topbar__panel {
+  position: absolute;
+  top: calc(var(--mrp-topbar-h) - 2px);
+  left: 0;
+  z-index: 30;
+}
+
+.mrp-topbar__drawer {
+  position: absolute;
+  top: var(--mrp-topbar-h);
+  left: var(--mrp-gutter);
+  right: var(--mrp-gutter);
+  z-index: 30;
+  max-height: calc(100vh - var(--mrp-topbar-h) - 12px);
+  overflow: auto;
+  max-width: none;
+}
+
+.mrp-topbar__seg-title {
+  padding: 8px 10px 4px;
+  color: var(--aui-placeholder);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  white-space: normal;
+}
+
+.mrp-topbar__sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--mrp-pill-h);
+  padding: 4px 12px;
+  border-radius: var(--mrp-pill-radius); /* §3：面板内项也是胶囊圆角 */
+  color: var(--aui-muted);
+  font-size: 13px;
+  text-decoration: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.mrp-topbar__sub:hover {
+  background: var(--aui-subtle);
+  color: var(--aui-ink);
+}
+
+/* 版本门禁项：置灰不可点，但入口仍在（不隐式消失） */
+.mrp-topbar__sub.is-locked {
+  color: var(--aui-placeholder);
+  cursor: not-allowed;
+}
+
+.mrp-topbar__sub.is-locked:hover {
+  background: none;
+}
+
+.mrp-topbar__sub-tag {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--aui-muted);
+  border: 1px solid var(--aui-border);
+  border-radius: var(--mrp-pill-radius);
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+
+/* 左边标记条已停用：选中语言统一为「填充胶囊」，避免双重选中态（§3 硬性注意 2） */
+
+/* 面板内当前项：**淡色填充胶囊**（与顶栏的实心填充同一语言，但层级更弱）；
+   左边标记条取消，避免与填充态叠加成双重选中态（§3 硬性注意 2）。 */
+.mrp-topbar__sub[aria-current='page'] {
+  background: var(--aui-info-soft, rgba(1, 144, 254, 0.1));
+  color: var(--aui-ink);
+  font-weight: 600;
+}
+
+/* 版本门禁项：置灰不可点，但入口仍在（不隐式消失） */
+.mrp-topbar__sub.is-locked {
+  color: var(--aui-placeholder);
+  cursor: not-allowed;
+}
+
+.mrp-topbar__sub.is-locked:hover {
+  background: none;
+}
+
+.mrp-topbar__sub-tag {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--aui-muted);
+  border: 1px solid var(--aui-border);
+  border-radius: var(--mrp-pill-radius);
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+
+
+/*
+ * 页面内的版本门禁（docs/58）：**复用顶栏门禁的置灰态与版本标签**，这里只补容器排版，
+ * 不新造第二套门禁视觉；节奏仍走 10 的倍数（密度压缩是红线）。
+ */
+.mrp-edition-gate {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+  border: 1px dashed var(--aui-border-strong, var(--aui-border));
+  border-radius: var(--aui-radius, 8px);
+  background: var(--aui-subtle, #f0f0f0);
+  opacity: 0.86;
+}
+
+.mrp-edition-gate .mrp-topbar__sub {
+  align-self: flex-start;
+  padding: 3px 10px;
+  border: 1px solid var(--aui-border);
+  border-radius: 999px;
+}
+
+.mrp-edition-gate .mrp-topbar__sub-tag {
+  margin-left: 10px;
+}
+
+.mrp-edition-gate .mrp-readonly-hint {
+  margin: 0;
+  max-width: 70ch;
+  line-height: 1.6;
+}
+
+/* 内容区：左右 24、上 72（顶栏 48 + 24），宽屏最大 1440 居中 */
+.mrp-shell--top .mrp-shell__body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/*
+ * docs/63 P0-3：内容区**左对齐**，不再居中。
+ *
+ * 之前是 `margin: 0 auto` + `max-width: 1440`，在 1470 这类「视口宽 > 上限」的屏上
+ * 会整体右移 (1470-1440)/2 = 15px → 内容左缘变 39，与顶栏胶囊左缘 24 不同线，
+ * 卡内基线也因此变成 43（真实视口复测实测）。用户基线口径是「同屏只许两条竖线 24 / 40」，
+ * 所以保留 1440 宽度上限，但**超宽部分留在右侧**（右侧留白），左侧始终与顶栏同线。
+ */
+.mrp-shell--top .mrp-shell__content {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  max-width: var(--mrp-content-max);
+  margin-left: 0;
+  margin-right: auto;
+  padding: var(--mrp-content-top) var(--mrp-gutter);
+}
+
+/* 常驻标记条与内容区同一左缘（docs/63 P0-3，不居中） */
+.mrp-shell--top .mrp-shell__notice {
+  max-width: var(--mrp-content-max);
+  margin: 10px auto 0 0;
+  width: calc(100% - var(--mrp-gutter) * 2);
+  box-sizing: border-box;
+}
+
+/* 许可横幅同样左对齐到 24 线（docs/63 P0-3） */
+.mrp-shell--top > .mrp-shell__body > [class*='lb-'],
+.mrp-shell--top .mrp-shell__body .mrp-license-banner {
+  max-width: var(--mrp-content-max);
+  margin-left: 0;
+  margin-right: auto;
+}
+
+/* 页脚钉底：内容不足一屏时仍贴视口底（.mrp-shell--top 是 flex column + min-height:100vh） */
+.mrp-shell--top .mrp-shell__footer {
+  margin-top: auto;
+  padding: 10px var(--mrp-gutter);
+  border-top: 1px solid var(--aui-border);
+  color: var(--aui-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+/* ── 旧侧栏模式（未改造批次沿用，基线已作废） ── */
+.mrp-shell--side {
+  display: grid;
+  grid-template-columns: 264px minmax(0, 1fr);
+  min-height: 100vh;
+  background: var(--fde-bg-page, var(--aui-surface));
+  color: var(--aui-ink);
+}
+
+/*
+ * 容器基线（顶栏模式与侧栏模式共用）。
+ *
+ * **docs/61 P0-1**：这里原先还写着 `display: grid; grid-template-columns: 264px minmax(0, 1fr)`，
+ * 与 `.mrp-shell--top`（同为特异性 0,1,0）相比**源码位置在后**，于是同时带
+ * `mrp-shell mrp-shell--top mrp-shell--wide` 的顶栏外壳被判成两列网格：
+ * 顶栏掉进 264px 左列、胶囊容器被压到 ~10px、内容上边界从 80 掉到 24（真实视口已实测复现）。
+ * 264 侧栏 grid 只属于 `.mrp-shell--side`（`AppShell.tsx:440` 的旧侧栏回退仍在用，故不删该分支）。
+ */
+.mrp-shell {
+  min-height: 100vh;
+  background: var(--fde-bg-page, var(--aui-surface));
+  color: var(--aui-ink);
+}
+
+/* ── 左侧导航 ── */
+.mrp-shell__nav {
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--aui-border);
+  background: var(--fde-bg-surface, var(--aui-surface));
+  min-width: 0;
+}
+
+.mrp-shell__brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 56px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--aui-border);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.mrp-shell__nav-list {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 10px;
+  display: grid;
+  gap: 2px;
+  align-content: start;
+}
+
+.mrp-shell__nav-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--aui-radius, 7px);
+  color: var(--aui-muted);
+  font-size: 13px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.mrp-shell__nav-item:hover {
+  background: var(--aui-subtle);
+  color: var(--aui-ink);
+}
+
+.mrp-shell__nav-item[aria-current='page'] {
+  background: var(--aui-subtle);
+  color: var(--aui-ink);
+  font-weight: 600;
+}
+
+.mrp-shell__nav-group {
+  padding: 10px 10px 4px;
+  color: var(--aui-placeholder);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+/*
+ * 侧栏版本门禁项（docs/88 · 复用 docs/58 口径：入口列出但置灰不可点 + 版本标签）。
+ * 最小样式、收窄作用域在 `.mrp-shell__nav` 家族内，不新造第二套门禁视觉：
+ * 置灰态与 `.mrp-topbar__sub.is-locked` 同语言（placeholder 色 + not-allowed）。
+ */
+.mrp-shell__nav-item.is-locked {
+  color: var(--aui-placeholder);
+  cursor: not-allowed;
+}
+
+.mrp-shell__nav-item.is-locked:hover {
+  background: none;
+  color: var(--aui-placeholder);
+}
+
+.mrp-shell__nav-tag {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--aui-muted);
+  border: 1px solid var(--aui-border);
+  border-radius: 999px;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+
+/*
+ * 侧栏内容基线（docs/88 · 决策撤销声明：主区内容左缘 24、卡内 40，竖线 {24, 40}，
+ * 264 为栏界不考核）。只收窄在 `.mrp-shell--side` 作用域，
+ * 顶栏模式（`.mrp-shell--top` 自己的 content 规则）与滚动线 / key-portal 的
+ * `mrp-shell--top` 装配不受影响。
+ */
+.mrp-shell--side .mrp-shell__content {
+  padding: var(--mrp-content-top) var(--mrp-gutter);
+}
+
+/* 常驻标记条 / 许可横幅与内容区同一左缘（不产生第二条竖线） */
+.mrp-shell--side .mrp-shell__notice {
+  width: calc(100% - var(--mrp-gutter) * 2);
+  margin: 10px var(--mrp-gutter) 0;
+  box-sizing: border-box;
+}
+
+.mrp-shell--side .mrp-shell__main .mrp-license-banner {
+  margin-left: var(--mrp-gutter);
+  margin-right: var(--mrp-gutter);
+}
+
+/* ── 右侧主区 ── */
+.mrp-shell__main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mrp-shell__topbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 56px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--aui-border);
+  background: var(--fde-bg-surface, var(--aui-surface));
+}
+
+.mrp-shell__topbar-spacer {
+  flex: 1 1 auto;
+}
+
+.mrp-shell__content {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 16px;
+}
+
+.mrp-shell__footer {
+  margin-top: auto;
+  padding: 10px 16px;
+  border-top: 1px solid var(--aui-border);
+  color: var(--aui-muted);
+  font-size: 12px;
+}
+
+/* ── 页面骨架 ── */
+.mrp-page {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  min-width: 0;
+}
+
+/*
+ * docs/61 P1：窄视口（390）防整页横向溢出的**通用收缩规则**。
+ *
+ * 根因是网格/flex 子项的默认 `min-width: auto`：宽表格、长代码串、按钮组会把子项
+ * 撑到内容宽度，父级 grid 拿不到收缩，于是 `scrollWidth > innerWidth`。
+ * 这里只做「允许收缩」，**不用 `overflow: hidden` 掩盖溢出**；
+ * 表格的横向滚动仍交给厂商自带的 `.ui-dt__scroll { overflow-x: auto }`（局部容器，作用域明确）。
+ * 全部收窄在 `.mrp-page` / 顶栏外壳内，不影响旧侧栏批次。
+ */
+.mrp-page > *,
+.mrp-shell--top .mrp-shell__body > *,
+.mrp-shell--top .mrp-shell__content > * {
+  min-width: 0;
+}
+
+/* 顶行动作槽与筛选条在窄屏折行，而不是把页面顶宽 */
+.mrp-page__head,
+.mrp-page__actions {
+  flex-wrap: wrap;
+}
+
+/* 字段表：窄屏改成单列堆叠（标签在上、值在下），避免 148px 定宽列顶破 390 宽 */
+@media (max-width: 520px) {
+  .mrp-field-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 顶行动作槽：32px secondary 按钮，标题与动作同一基线 */
+.mrp-page__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+}
+
+.mrp-page__title {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.35;
+  font-weight: 600;
+}
+
+.mrp-page__subtitle {
+  margin: 0;
+  color: var(--aui-muted);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.mrp-page__actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* 多块必页签：堆叠块改滑块页签，不做密度压缩 */
+.mrp-tabs {
+  display: grid;
+  gap: 10px;
+  /*
+   * docs/65 P0-B：390 下计划结果页 `scrollWidth=446 > 390` 的直接原因。
+   * grid/flex 子项默认 `min-width: auto` —— 页签条里有 4~5 个标签时，
+   * 它按**内容宽**（实测 422）把整条链路顶出去，
+   * 而厂商 `.ui-seg__scroller{overflow-x:auto}` 因为自己就被撑到 422 而根本没机会滚动。
+   * 这里把链路的 min-width 归零 + 宽度上限收到容器内，
+   * **横向滚动交回页签条内部的 scroller**（局部滚动才是正确位置），
+   * 不使用 `overflow: hidden`（那会把看不见的页签直接裁掉，等于删功能）。
+   */
+  min-width: 0;
+  max-width: 100%;
+}
+
+.mrp-tabs__bar {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--aui-border);
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* 页签面板同样允许收缩（面板里通常是宽表格，宽表格自己带局部滚动容器） */
+.mrp-tabs > [role='tabpanel'] {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* 字段表：标签列定宽，值列自适应 */
+.mrp-field-grid {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  gap: 6px 12px;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.mrp-field-grid__label {
+  color: var(--aui-muted);
+}
+
+.mrp-field-grid__value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* 许可数值块（AUTH-01/02/03 的 14 天 / 7 天 / 3 次 / 1 台） */
+.mrp-stat-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}

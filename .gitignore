@@ -1,0 +1,26 @@
+node_modules/
+dist/
+*.local
+.DS_Store
+*.tsbuildinfo
+*.log
+coverage/
+
+# 运行时数据（本地 SQLite、许可库、备份）永不提交
+apps/personal/.dev-data/
+apps/personal/data/
+*.db
+*.db-wal
+*.db-shm
+*.lic
+*.ndjson
+
+# 环境与密钥
+.env
+.env.*
+*.local.env
+.secrets/
+
+# doc 83 · D-2：DSH 独立实例数据目录与 ERP 凭据键（本地演示，永不提交）
+apps/personal/.dev-data-dsh/
+tools/dsh-plugin/dsh-erp-key.txt

@@ -1,0 +1,69 @@
+/*
+ * 路由错误边界样式 —— 源自 S02 `src/components/RouteErrorBoundary.module.css`。
+ *
+ * S02 原件消费的令牌（`--fde-gap-sm`/`--fde-padding-md`/`--fde-color-border`/
+ * `--fde-color-bg-container`/`--fde-color-text`/`--fde-color-text-secondary`/
+ * `--fde-color-bg-layout`/`--fde-font-size-lg`）**在 BHMRP 全部不存在**（与壳主样式不同源，
+ * 那是另一套 `--fde-color-*` 命名），照抄会得到一坨解析失败的声明。
+ * → 结构照搬（面板 + 标题 + 原因 + 栈），令牌换成 BHMRP 既有的 `--aui-*` / `--fde-*`（壳主样式已桥接的那些）。
+ */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fde-space-3);
+  padding: var(--fde-space-5);
+  border: var(--fde-hairline) solid var(--fde-border);
+  border-radius: var(--fde-radius-md);
+  background: var(--fde-bg-surface, var(--aui-surface));
+}
+
+.panel h2 {
+  margin: 0;
+  color: var(--fde-text-strong);
+  font-size: var(--fde-font-size-sm);
+  font-weight: var(--fde-font-weight-semibold);
+}
+
+.reason {
+  margin: 0;
+  color: var(--fde-color-danger);
+  font-size: var(--fde-font-size-xs);
+}
+
+.trace {
+  margin: 0;
+  padding: var(--fde-space-2);
+  overflow: auto;
+  border-radius: var(--fde-radius-sm);
+  background: var(--fde-bg-subtle);
+  color: var(--fde-text-muted);
+  font-family: var(--fde-font-mono);
+  font-size: var(--fde-font-size-2xs);
+}
+/* item 27：错误视图只出友好文案 + 错误编号 + 两个动作（不再渲染 stack） */
+.errorId {
+  margin: 0;
+  color: var(--fde-text-muted);
+  font-family: var(--fde-font-mono);
+  font-size: var(--fde-font-size-2xs);
+}
+
+.actions {
+  display: flex;
+  gap: var(--fde-space-2);
+}
+
+.action {
+  padding: var(--fde-space-1) var(--fde-space-3);
+  border: var(--fde-hairline) solid var(--fde-border);
+  border-radius: var(--fde-radius-sm);
+  background: var(--fde-bg-surface, var(--aui-surface));
+  color: var(--fde-text-strong);
+  font-size: var(--fde-font-size-xs);
+  cursor: pointer;
+}
+
+.action:hover {
+  background: var(--fde-bg-control-hover);
+}
