@@ -62,14 +62,16 @@ window.__ModuleLoader__.load({
     return {
       inject,
       apply(ctx) {
+        // doc 85b · PANEL_ID 四处同值铁律：patch id / main key / sidebar id = 'bhmrp.main'
+        const PANEL_ID = 'bhmrp.main'
         ctx.effect(() => {
           const disposers = []
-          ctx.locale && ctx.locale.register('bhmrp', { zh: { panel: 'BHMRP' }, en: { panel: 'BHMRP' } })
+          ctx.locale && ctx.locale.register('bhmrp', { zh: { panel: 'BHMRP / AI MRP' }, en: { panel: 'BHMRP / AI MRP' } })
           disposers.push(
             ctx.slots.inject('main', () =>
               ctx.slots.register({
                 name: 'main',
-                key: 'bhmrp',
+                key: PANEL_ID,
                 locale: 'bhmrp',
                 inject: () => ({}),
               }, BhmrpPage),
@@ -79,7 +81,7 @@ window.__ModuleLoader__.load({
             ctx.slots.inject('sidebar.panellist', () =>
               ctx.slots.register({
                 name: 'sidebar.panellist',
-                id: 'bhmrp',
+                id: PANEL_ID,
                 order: 90,
                 locale: 'bhmrp',
                 label: () => 'BHMRP',

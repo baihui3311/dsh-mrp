@@ -1,17 +1,21 @@
 AI-MRP （DeepseekHarness插件）
 
-中文为主（附英文短节）。BHMRP 是一套面向中小制造的**物料需求计划（MRP）**本地应用：
+中文为主（附英文短节）。AI MRP 是面向中小制造的**物料需求计划（MRP）**本地应用：
 把一次运算算准——需求归集与冲销 → BOM 逐层展开 → 供需匹配 → 净需求与批量 → 计划订单与例外处置。
 
-本仓是 **BHMRP 的个人版子集**（MIT 许可）：单组织、单人规模的完整可运行系统，
-含 Web 前端、Node HTTP 服务端、本地 SQLite 存储与测试。
+本仓是其 **DeepSeek Harness 插件（个人版）**（MIT 许可，`tools/dsh-plugin/`，整体子进程路线）：
+本地 SQLite 存储、断网可算（ERP 适配器缺凭据时按 fail-closed 拒装配，核心运算离线可跑）、
+单组织完整可运行——含 React 前端、Node HTTP 服务端与测试。
+AI MRP 亦可脱离 Harness 独立运行（`npm run start` + `npm run dev`），两种形态同一套代码。
 
 ## English (short)
 
-BHMRP is a local-first Material Requirements Planning (MRP) application for small
-manufacturing. This repository is the **personal-edition subset** (MIT licensed):
-a runnable single-org system — React frontend, Node HTTP server, local SQLite
-storage, and tests. See `ARCHITECTURE.md` for the design overview.
+AI MRP is a local-first Material Requirements Planning (MRP) application for small
+manufacturing. This repository ships its **DeepSeek Harness plugin (personal
+edition)** (MIT licensed, `tools/dsh-plugin/`): local-first MRP on local SQLite,
+offline-ready, single-org — plus the runnable app itself (React frontend, Node
+HTTP server, local SQLite storage, and tests). See `ARCHITECTURE.md` for the
+design overview.
 
 ## 能力一览
 
@@ -93,10 +97,22 @@ npm run gate:deps        # 依赖方向门禁（必须 exit 0，豁免账本只�
 npm audit --omit=dev     # 已知漏洞概览（见「已知安全限制」）
 ```
 
-## DeepSeek Harness 插件（`tools/dsh-plugin`）
+## DeepSeek Harness 集成（`tools/dsh-plugin`）
 
 把本仓 server 原样作为子进程接入 DeepSeek Harness（一切皆插件）：
-健康透传路由 + 只读工具 `bhmrp_demand_pool`。用法见
+
+- **agent 工具**：`bhmrp_demand_pool`（需求池冲销明细与需求订单，只读）；
+- **健康透传**：`/api/v1/auth/status`；
+- **webApp 入口**：`/bhmrp/`（MRP 界面静态投影，`/bhmrp/api` 反代插件子进程）；
+- **本地装载**（三条命令）：
+
+```bash
+cd bhmrp-opensource
+npx @deepseek-ai/dsh web --patch ./tools/dsh-plugin/cordis.patch.yml
+# 浏览器打开 http://127.0.0.1:3080/bhmrp/
+```
+
+远端主机部署与远端仓名见 `REMOTE_SETUP.md`；插件 config 键与数据落位见
 `tools/dsh-plugin/README.md`。
 
 > ⚠️ **安全声明**：DeepSeek Harness 为开发者预览、官方明示未接受安全审计；

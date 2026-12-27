@@ -1,7 +1,10 @@
-# 架构（BHMRP 个人版子集）
+# 架构（AI MRP · DeepSeek Harness 插件，个人版）
 
 一句话：**浏览器里的 React 业务屏** ＋ **本机 Node HTTP 服务** ＋ **本地 SQLite**，
 领域逻辑集中在纯函数层，所有写路径经统一接入层（守卫、审计、许可门禁）。
+本仓同时以 **DeepSeek Harness 插件**（`tools/dsh-plugin/`，整体子进程路线）发行：
+Harness 宿主经 `ctx.subprocess` 拉起同一套 server，并向宿主注册只读工具、
+健康透传路由与 `/bhmrp/` webApp 投影——插件不改变下方任何分层。
 
 ## 分层
 

@@ -213,7 +213,7 @@ describe('doc 75 · BHMRP Harness 插件（mocked-ctx）', () => {
   it('⑨ cordis.patch.yml：真实命令与独立实例配置（doc 83 · D-2 已替换 O-D1 占位）', () => {
     const patch = readFileSync(join(PLUGIN_DIR, 'cordis.patch.yml'), 'utf8');
     assert.equal(patch.split('\n').filter((l) => l.trim() !== '')[0]!.trim(), '- insert:');
-    assert.match(patch, /^\s*- id: bhmrp$/m);
+    assert.match(patch, /^\s*- id: bhmrp\.main$/m); // doc 85b · PANEL_ID 四处同值
     assert.match(patch, /^\s*name: \.\/src\/host\.ts$/m);
     assert.match(patch, /serverCommand: \/Users\/zhangkaiwen\/BHMRP\/bhmrp-opensource\/node_modules\/\.bin\/tsx/);
     assert.match(patch, /baseUrl: http:\/\/127\.0\.0\.1:5091/);
@@ -224,14 +224,15 @@ describe('doc 75 · BHMRP Harness 插件（mocked-ctx）', () => {
     assert.ok(!patch.includes('MRP_ERP_CREDENTIAL_KEY:'));
   });
 
-  it('⑩ package.json engines.dsh 锁 alpha 区间（D-A3）', () => {
+    it('⑩ package.json engines.dsh = 实测版本字面（doc 85b · 公司规则「填实测过的版本勿编造」）', () => {
     const pkg = JSON.parse(readFileSync(join(PLUGIN_DIR, 'package.json'), 'utf8')) as {
       name: string;
-      engines: { dsh: string };
+      engines: { dsh: string; node: string };
     };
-    assert.equal(pkg.name, '@bhmrp/dsh-plugin');
-    const range = pkg.engines.dsh;
-    assert.match(range, /^>=0\.4\.0-alpha\.1 <0\.5\.0-0$/);
+    assert.equal(pkg.name, 'dsh-plugin-bhmrp-personal');
+    // 实测装载/运行的宿主版本（doc 83 实机 0.4.0-alpha.1）；升级实测后再改此字面
+    assert.equal(pkg.engines.dsh, '0.4.0-alpha.1');
+    assert.equal(pkg.engines.node, '>=22.13.0'); // 公司模板下限
   });
 });
 
@@ -390,7 +391,8 @@ describe('⑤ 浏览器半（doc 84b）：dsh.client 声明 + closure-factory cl
     const bundle = readFileSync(join(PLUGIN_DIR, 'client', 'client.js'), 'utf8');
     assert.match(bundle, /window\.__ModuleLoader__\.load\(\{/); // loader 工件形状（closure-factory）
     assert.match(bundle, /factory: \(require\) =>/); // loader 注入 require（react 等经模块表）
-    assert.match(bundle, /key: 'bhmrp'/); // main 面板 id
+    assert.match(bundle, /const PANEL_ID = 'bhmrp\.main'/); // doc 85b · 四处同值铁律
+    assert.match(bundle, /key: PANEL_ID/);
     assert.match(bundle, /src: '\/bhmrp\/'/); // 面板内容 = O-D2 投影 iframe
     assert.match(bundle, /'sidebar\.panellist'/); // 左栏侧边栏项
     assert.match(bundle, /label: \(\) => 'BHMRP'/); // 中文名
@@ -420,3 +422,17 @@ describe('⑤ 浏览器半（doc 84b）：dsh.client 声明 + closure-factory cl
     assert.equal(parse(pkg.dsh, {}), false); // 撤 ./client 导出 ⇒ 宿主抛错路径
   });
 });
+
+  it('⑬ PANEL_ID 四处同值机检（doc 85b）：patch id / main key / sidebar id / 常量 = bhmrp.main', () => {
+    const patch = readFileSync(join(PLUGIN_DIR, 'cordis.patch.yml'), 'utf8');
+    const bundle = readFileSync(join(PLUGIN_DIR, 'client', 'client.js'), 'utf8');
+    for (const hit of [
+      patch.match(/- id: bhmrp\.main/),
+      bundle.match(/const PANEL_ID = 'bhmrp\.main'/),
+      bundle.match(/key: PANEL_ID/),
+      bundle.match(/id: PANEL_ID/),
+    ]) {
+      assert.ok(hit, 'PANEL_ID 同值点缺失');
+    }
+    assert.ok(!/key: 'bhmrp'/.test(bundle), '回退探针：旧字面 key 禁止复活');
+  });

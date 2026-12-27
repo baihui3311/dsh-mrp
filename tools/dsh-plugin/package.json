@@ -1,11 +1,11 @@
 {
-  "name": "@bhmrp/dsh-plugin",
+  "name": "dsh-plugin-bhmrp-personal",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
-  "description": "BHMRP 个人版子集的 DeepSeek Harness 插件（路线 A：整体子进程）——拉起 BHMRP personal server 并挂一个只读需求池工具",
+  "description": "AI MRP（DeepSeek Harness 插件）：把 BHMRP personal server 作为子进程拉起，投影完整 MRP 界面并提供只读需求池工具 / AI MRP DeepSeek Harness plugin: full MRP UI projection with a read-only demand-pool tool.",
   "engines": {
-    "dsh": ">=0.4.0-alpha.1 <0.5.0-0"
+    "node": ">=22.13.0",
+    "dsh": "0.4.0-alpha.1"
   },
   "exports": {
     "./client": "./client/client.js"
@@ -16,6 +16,30 @@
       "inject": [
         "@deepseek-ai/dsh-client-locale"
       ]
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
     }
-  }
+  },
+  "license": "MIT",
+  "keywords": [
+    "deepseek-harness",
+    "dsh-plugin",
+    "mrp",
+    "erp",
+    "manufacturing"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/baihui3311/dsh-mrp.git"
+  },
+  "files": [
+    "LICENSE",
+    "README.md",
+    "cordis.patch.yml",
+    "src/host.ts",
+    "client/client.js"
+  ],
+  "author": "BHMRP contributors",
+  "dependencies": {}
 }

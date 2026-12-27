@@ -1,5 +1,5 @@
 - insert:
-    - id: bhmrp
+    - id: bhmrp.main
       name: ./src/host.ts
       config:
         # doc 83 · D-2（真实可跑命令；O-D1 的占位值已替换）：
