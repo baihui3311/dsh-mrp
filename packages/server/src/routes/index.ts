@@ -50,7 +50,7 @@ import {
 } from '@mrp/core';
 /* docs/91 · M2 · A-4 / A-5 / A-6：计划订单生命周期编排 —— 接入层只做路由 / 鉴权 / 参数校验，
    进入边判定、事务边界、下推数量控制全在应用层与领域层（PRD 2.6） */
-import { executePlanAction, lifecycleOf, setPlanOrderLock, type PlanLifecycleDeps } from '@mrp/core';
+import { executePlanAction, lifecycleOf, setPlanOrderLock, type DischargeDocRepo, type PlanLifecycleDeps } from '@mrp/core';
 import type { DischargeSplit, PlanOrderAction } from '@mrp/core';
 /* M1 · B-8：多路径合并的拆回（PRD 5.6.3 / 7.2 算例 / 10.2「展开可追溯」）—— 纯函数在领域层，这里只做接口透出 */
 import { buildWhereUsedIndex, splitMergedContributions } from '@mrp/core';
@@ -108,6 +108,8 @@ export interface ServerDeps {
    * 不假装下推、不假装已回写 ERP。个人版与企业版的组合根都已注入（`adapters.ts`）。
    */
   readonly dischargeRepo?: DischargeRepo;
+  /** doc 88 · 投放生成链（个人版单据化）：两新表仓储；未注入 = 企业版形态，不生成单据 */
+  readonly docRepo?: DischargeDocRepo;
   readonly erpOutboundRepo?: ErpOutboundRepo;
   readonly paramsRepo: RunParametersRepo;
   readonly setupRepo: SetupRepo;
@@ -422,6 +424,15 @@ export function buildRouter(deps: ServerDeps): Router {
       deps.snapshotArchiveDir === undefined
         ? undefined
         : (orgId: string, snapshotNo: string) => join(deps.snapshotArchiveDir!, orgId, `${snapshotNo}.ndjson`),
+    // doc 90 · 毛需求制分支：个人版 = 纯毛需求（跳过供应侧扣减，BOM 直接展开）；
+    // 企业版/未知档位 = 现有净需求路径逐值不变。与许可守卫同源 resolveVerify，不另读配置。
+    grossRequirementsOnly: (async () => {
+      if (deps.resolveVerify === undefined) return false;
+      const verify = await deps.resolveVerify();
+      return verify.edition === 'personal';
+    })(),
+    requirementsSourcingNote:
+      '本部署按毛需求运算（BOM 直接展开，不扣库存/在途）；净需求为企业版能力（库存/在途数据由接口对接客户现有系统，接口拉取改造挂账）。',
   };
 
   /** doc 49 · A-7：可满足性视图的取数依赖（只读，五个仓储 + 时钟 + 组织时区） */
@@ -961,6 +972,7 @@ export function buildRouter(deps: ServerDeps): Router {
     runRepo: deps.runRepo,
     ...(deps.dischargeRepo === undefined ? {} : { dischargeRepo: deps.dischargeRepo }),
     ...(deps.erpOutboundRepo === undefined ? {} : { erpOutboundRepo: deps.erpOutboundRepo }),
+    ...(deps.docRepo === undefined ? {} : { docRepo: deps.docRepo }),
   });
 
   async function runPlanAction(
@@ -1360,6 +1372,122 @@ export function buildRouter(deps: ServerDeps): Router {
   });
 
   /* item 10 · M4：Excel 导入（模板 / 预览 / 确认）与 A-8 按视图 / 期间导出 */
+
+  /* ───────────── doc 88 · 投放生成链：采购申请 / 生产订单（四态无回退边） ───────────── */
+
+  /**
+   * 四态动作端点族：`:confirm`（open→confirmed，可带 confirmedQty）/ `:close`（confirmed→closed）/
+   * `:cancel`（open/confirmed→cancelled，原因必填）。前置状态不符 → 409 点名当前状态（无回退边）；
+   * 审计走 appendAudit（before/after status）；权限走 demand/* POST → write-demand（零新权限位）。
+   */
+  const applyDocAction = async (
+    kind: 'requisition' | 'production',
+    docId: string,
+    orgId: string,
+    operator: string,
+    action: 'confirm' | 'close' | 'cancel',
+    body: Record<string, unknown>,
+  ): Promise<{ no: string; status: string; kind: string; id: string }> => {
+    const fromMatrix: Record<string, readonly string[]> = {
+      confirm: ['open'],
+      close: ['confirmed'],
+      cancel: ['open', 'confirmed'],
+    };
+    const toStatus: Record<string, 'confirmed' | 'closed' | 'cancelled'> = {
+      confirm: 'confirmed', close: 'closed', cancel: 'cancelled',
+    };
+    const label: Record<string, string> = { confirm: '确认', close: '关闭', cancel: '作废' };
+    const cancelReason = action === 'cancel' && typeof body['reason'] === 'string' ? body['reason'].trim() : '';
+    if (kind === 'requisition') {
+      const row = deps.docRepo!.requisitions.findById(docId, orgId);
+      if (!row) throw new DomainError('NOT_FOUND', `采购申请 ${docId} 不存在或不属于当前组织。`, { field: 'reqId' });
+      if (!fromMatrix[action].includes(row.status)) {
+        throw new DomainError(
+          'CONFLICT',
+          `采购申请 ${row.reqNo} 当前状态 ${row.status}，不能执行「${label[action]}」（四态无回退边：open→confirmed→closed；任意非终态可作废）。`,
+          { field: 'status', status: row.status },
+        );
+      }
+      if (action === 'cancel' && cancelReason === '') {
+        throw new DomainError('VALIDATION_FAILED', `${label[action]}必须给原因（reason 必填）。`, { field: 'reason' });
+      }
+      const confirmedQty = action === 'confirm' && typeof body['confirmedQty'] === 'number'
+        ? (body['confirmedQty'] as number)
+        : row.qty;
+      // doc 91-①：取消原因落库（note 列承载用户输入）并进审计 afterValue——用户输入不丢
+      const reason = cancelReason;
+      // doc 91-①：状态流转 + 审计**同一事务**（审计 append await，rejection 不丢；失败整体回滚）
+      await deps.unitOfWork.transaction(async () => {
+        const changes = deps.docRepo!.requisitions.updateStatus(docId, orgId, toStatus[action], action === 'confirm' ? confirmedQty : undefined);
+        if (changes === 0) throw new DomainError('NOT_FOUND', `采购申请 ${docId} 更新 0 行（可能已被并发变更）。`, { field: 'reqId' });
+        if (action === 'cancel' && reason !== '') {
+          deps.docRepo!.requisitions.updateNote(docId, orgId, reason);
+        }
+        if (deps.auditRepo !== undefined) {
+          await deps.auditRepo.append({
+            auditId: deps.ids.next('AUD'), orgId, operator,
+            objectType: 'purchase-requisition', objectId: docId,
+            beforeValue: JSON.stringify({ status: row.status }),
+            afterValue: JSON.stringify({ status: toStatus[action], action, confirmedQty, ...(reason !== '' ? { reason } : {}) }),
+            occurredAt: new Date().toISOString(),
+          });
+        }
+      });
+      return { no: row.reqNo, status: toStatus[action], kind, id: docId };
+    }
+    const row = deps.docRepo!.productionOrders.findById(docId, orgId);
+    if (!row) throw new DomainError('NOT_FOUND', `生产订单 ${docId} 不存在或不属于当前组织。`, { field: 'moId' });
+    if (!fromMatrix[action].includes(row.status)) {
+      throw new DomainError(
+        'CONFLICT',
+        `生产订单 ${row.moNo} 当前状态 ${row.status}，不能执行「${label[action]}」（四态无回退边）。`,
+        { field: 'status', status: row.status },
+      );
+    }
+    // doc 91-①：状态流转 + 审计同一事务（await，rejection 不丢；失败整体回滚）
+    await deps.unitOfWork.transaction(async () => {
+      const changes = deps.docRepo!.productionOrders.updateStatus(docId, orgId, toStatus[action]);
+      if (changes === 0) throw new DomainError('NOT_FOUND', `生产订单 ${docId} 更新 0 行。`, { field: 'moId' });
+      if (deps.auditRepo !== undefined) {
+        await deps.auditRepo.append({
+          auditId: deps.ids.next('AUD'), orgId, operator,
+          objectType: 'production-order', objectId: docId,
+          beforeValue: JSON.stringify({ status: row.status }),
+          afterValue: JSON.stringify({ status: toStatus[action], action }),
+          occurredAt: new Date().toISOString(),
+        });
+      }
+    });
+    return { no: row.moNo, status: toStatus[action], kind, id: docId };
+  };
+
+  const readStatusFilter = (ctx: RequestContext): { status?: 'open' | 'confirmed' | 'closed' | 'cancelled' } | undefined => {
+    const raw = ctx.query.get('status') ?? '';
+    if (raw === '' || !['open', 'confirmed', 'closed', 'cancelled'].includes(raw)) return undefined;
+    return { status: raw as 'open' | 'confirmed' | 'closed' | 'cancelled' };
+  };
+
+  router.get('/api/v1/demand/requisitions', async (ctx) => {
+    const items = deps.docRepo!.requisitions.listByOrg(ctx.orgId, readStatusFilter(ctx));
+    return { items, total: items.length };
+  });
+  router.get('/api/v1/production-orders', async (ctx) => {
+    const items = deps.docRepo!.productionOrders.listByOrg(ctx.orgId, readStatusFilter(ctx));
+    return { items, total: items.length };
+  });
+  router.post('/api/v1/demand/requisitions/{docId}:confirm', async (ctx) =>
+    await applyDocAction('requisition', ctx.params.docId!, ctx.orgId, ctx.operator, 'confirm', (ctx.body ?? {}) as Record<string, unknown>));
+  router.post('/api/v1/demand/requisitions/{docId}:close', async (ctx) =>
+    await applyDocAction('requisition', ctx.params.docId!, ctx.orgId, ctx.operator, 'close', (ctx.body ?? {}) as Record<string, unknown>));
+  router.post('/api/v1/demand/requisitions/{docId}:cancel', async (ctx) =>
+    await applyDocAction('requisition', ctx.params.docId!, ctx.orgId, ctx.operator, 'cancel', (ctx.body ?? {}) as Record<string, unknown>));
+  router.post('/api/v1/production-orders/{docId}:confirm', async (ctx) =>
+    await applyDocAction('production', ctx.params.docId!, ctx.orgId, ctx.operator, 'confirm', (ctx.body ?? {}) as Record<string, unknown>));
+  router.post('/api/v1/production-orders/{docId}:close', async (ctx) =>
+    await applyDocAction('production', ctx.params.docId!, ctx.orgId, ctx.operator, 'close', (ctx.body ?? {}) as Record<string, unknown>));
+  router.post('/api/v1/production-orders/{docId}:cancel', async (ctx) =>
+    await applyDocAction('production', ctx.params.docId!, ctx.orgId, ctx.operator, 'cancel', (ctx.body ?? {}) as Record<string, unknown>));
+
   registerExcelImportRoutes(router, {
     materialRepo: deps.materialRepo,
     bomRepo: deps.bomRepo,

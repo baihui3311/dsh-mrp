@@ -169,7 +169,8 @@ describe('doc 57 · D-1 内部错误文本闸门', { timeout: 20_000 }, () => {
 
   it('⑥ 机检：兜底 catch 必须过闸门（撤掉即红），且判据只有一份实现', () => {
     const code = readFileSync(resolve(REPO, 'packages/server/src/http/router.ts'), 'utf8');
-    expect(code).toContain("redactUnexpectedErrorMessage(error instanceof Error ? error.message : '服务内部错误。')");
+    // doc 91-② 判据下沉 core：router 兜底改走 core 的 redactInternalErrorFromCore（原文只进 stderr）
+    expect(code).toContain("redactInternalErrorFromCore('http:INTERNAL', error instanceof Error ? error : new Error('服务内部错误。'))");
     // 反向探针形态：若有人退回裸传，上面那条红；这里再钉一次「裸传形态不存在」，
     // 防有人把闸门调用挪走却留个死代码
     expect(code).not.toMatch(/sendError\(res, 500, 'INTERNAL', error instanceof Error/);

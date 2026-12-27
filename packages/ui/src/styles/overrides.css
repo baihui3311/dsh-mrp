@@ -242,7 +242,10 @@
   overflow-wrap: anywhere;
 }
 
-.mrp-mcp-edition-note {
+/* 批8（doc 98）：`mrp-edition-note` 供应与库存两屏的版本口径提示条（personal 直链兜底），
+   与 `mrp-mcp-edition-note` 同一样式一份声明（双类选择器，不复制规则） */
+.mrp-mcp-edition-note,
+.mrp-edition-note {
   padding: 10px 12px;
   border: 1px solid var(--aui-border);
   border-radius: var(--aui-radius);

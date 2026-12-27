@@ -61,29 +61,6 @@ const AUTH03 = strip(readFileSync(join(REPO, 'screens/src/auth/AUTH03Transfer.ts
 const AUTH01 = strip(readFileSync(join(REPO, 'screens/src/auth/AUTH01Activate.tsx'), 'utf8'));
 
 /** 同步落定的 thenable：真 Promise 的回调永远赶不上同步的 renderToStaticMarkup */
-function syncRejectedThenable(error: unknown): Promise<never> {
-  const thenable = {
-    then: (onRejected: (e: unknown) => void) => {
-      onRejected(error);
-      return thenable;
-    },
-    catch: (onRejected: (e: unknown) => void) => {
-      onRejected(error);
-      return thenable;
-    },
-    finally: (onFinally: () => void) => {
-      onFinally();
-      return thenable;
-    },
-  };
-  return thenable as unknown as Promise<never>;
-}
-
-/** `session()` 实际抛出的类型是 ApiError（`request()` 映射），不是 PortalError */
-function sessionRejectsWith(status: number): Promise<never> {
-  return syncRejectedThenable(new ApiError('/api/v1/admin/auth/session', status, `HTTP_${status}`, `会话检查失败 ${status}`));
-}
-
 // doc 86 · 开源子集：KPT 会话检查对照套件整体剔除（key-portal/web 不在 staging）
 
 describe('docs/84 · 缺陷 2：AUTH03 不再伪造组件比对基线', () => {

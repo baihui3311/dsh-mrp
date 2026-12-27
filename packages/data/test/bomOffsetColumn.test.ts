@@ -3,7 +3,7 @@
  *
  * 钉住：
  *  ① **只增不改**：0019 在业务链上、版本号严格递增；0001–0018 的 checksum 与开工基线逐条一致
- *     （动旧迁移即判红）；0019 只发一条补列语句，**不增表**（业务表 43 张 = 0025 起，本迁移不增表）；
+ *     （动旧迁移即判红）；0019 只发一条补列语句，**不增表**（业务表 45 张 = 0025 起，本迁移不增表）；
  *  ② **双方言渲染**：SQLite `ADD COLUMN … INTEGER NOT NULL DEFAULT 0` /
  *     mssql `ADD … int NOT NULL DEFAULT 0`，整数默认值不加引号（`quoteLiteral` 只管字符串）；
  *  ③ **旧行自动回填 0**：0019 之前插入的行升级后读到 0；新插行不带该列也拿默认 0；
@@ -62,7 +62,7 @@ const LEGACY_MIGRATION_CHECKSUMS: readonly (readonly [number, string])[] = [
 ];
 
 describe('A-1 · 迁移 0019 只增不改', () => {
-  it('0019 在链上、版本严格递增，0001–0018 校验和与基线逐条一致，业务表 43 张（0025 起）', () => {
+  it('0019 在链上、版本严格递增，0001–0018 校验和与基线逐条一致，业务表 45 张（0027 起）', () => {
     const versions = BUSINESS_MIGRATIONS.map((m) => m.version);
     expect(versions).toContain(19);
     expect(new Set(versions).size).toBe(versions.length);
@@ -73,7 +73,7 @@ describe('A-1 · 迁移 0019 只增不改', () => {
       expect(migrationChecksum(migration!), checksum).toBe(checksum);
     }
     const connection = openBusiness();
-    expect(connection.listTables().length).toBe(43);
+    expect(connection.listTables().length).toBe(45);
     expect([...BUSINESS_TABLE_NAMES].sort()).toEqual(connection.listTables().sort((a, b) => a.localeCompare(b)));
     connection.close();
   });

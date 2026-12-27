@@ -261,12 +261,13 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     return {
       method: reqOptions.method ?? 'GET',
       headers: {
+        // doc 91-⑥（82-③）：调用方自定义头**先**合入，鉴权头**最后**写入——结构上保证
+        // 调用方无法覆盖 `x-session` / `content-type`（82-③ 走查发现的顺序性保护缺陷）
+        ...(reqOptions.headers ?? {}),
         ...(reqOptions.body === undefined ? {} : { 'content-type': 'application/json' }),
         // docs/71：服务端只认 `x-session` 头里的会话令牌；未登录（无令牌）则不带，
         // 由服务端按 publicPaths 决定放行（激活/续期等自助恢复通道）或 401
         ...(token ? { 'x-session': token } : {}),
-        // doc 81 · O9 必须修 #1：业务自定义头最后合入（鉴权头不可被调用方覆盖）
-        ...(reqOptions.headers ?? {}),
       },
       body: reqOptions.body === undefined ? undefined : JSON.stringify(reqOptions.body),
       signal: reqOptions.signal,

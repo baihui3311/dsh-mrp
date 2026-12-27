@@ -441,8 +441,9 @@ describe('doc 53 · O7b 占用登记与来源单号（真实 HTTP + 真实 SQLit
     const guardRules = readFileSync(resolve(REPO, 'apps/personal/server/guardRules.ts'), 'utf8');
     expect(guardRules).not.toMatch(/allocation-sources/);
   });
-  it('⑥ 标准版同数：登记与视图都不分档位（0 新增功能位、判定路径无版本分支）', async () => {
-    // 标准版档案：**不签** `plan-execution`，其余同企业版（登记与视图都不该看档位）
+  it('⑥（doc 90 · 毛需求制改写）：个人版纯毛需求零占用登记（不读库存=无分配产物）；企业版登记不变（0 新增功能位）', async () => {
+    // 用户裁决（doc 90）：个人版=纯毛需求不关联进销存 ⇒ 占用登记（库存分配产物）在个人版为 0 是**产品语义**，
+    // 不是缺陷；企业版净需求路径逐值不变。档位经 resolveVerify 进入 runDeps.grossRequirementsOnly。
     const std = await startInstance(STANDARD_VERIFY);
     const ent = await startInstance(ENTERPRISE_VERIFY);
     try {
@@ -453,15 +454,14 @@ describe('doc 53 · O7b 占用登记与来源单号（真实 HTTP + 真实 SQLit
       expect(stdRun.status, JSON.stringify(stdRun.json)).toBe(200);
       expect(entRun.status, JSON.stringify(entRun.json)).toBe(200);
 
-      for (const [inst, runId] of [
-        [std, String(stdRun.json.runId)],
-        [ent, String(entRun.json.runId)],
-      ] as const) {
-        const rows = inst.database.get<{ n: number }>(
-          `SELECT COUNT(*) AS n FROM plan_allocation_source WHERE run_id = ?`, [runId],
-        )!;
-        expect(Number(rows.n), '标准版这一轮也要留下占用登记（分档就是第二套判定）').toBeGreaterThan(0);
-      }
+      const stdRows = std.database.get<{ n: number }>(
+        `SELECT COUNT(*) AS n FROM plan_allocation_source WHERE run_id = ?`, [String(stdRun.json.runId)],
+      )!;
+      expect(Number(stdRows.n), '个人版毛需求零占用登记（doc 90 用户裁决）').toBe(0);
+      const entRows = ent.database.get<{ n: number }>(
+        `SELECT COUNT(*) AS n FROM plan_allocation_source WHERE run_id = ?`, [String(entRun.json.runId)],
+      )!;
+      expect(Number(entRows.n), '企业版净需求路径占用登记不变').toBeGreaterThan(0);
 
       /**
        * 同输入两版逐字段同数。
@@ -488,10 +488,11 @@ describe('doc 53 · O7b 占用登记与来源单号（真实 HTTP + 真实 SQLit
           )
           .map((r) => `${r.material_id}|${r.doc_no}|${r.doc_line_no}|${r.qty}|${r.rules}`);
 
+      // doc 90 · 毛需求制：个人版不读库存 ⇒ 无占用登记（ledger 空）；企业版净需求路径不变
       const stdLedger = ledgerOf(std, String(stdRun.json.runId));
       const entLedger = ledgerOf(ent, String(entRun.json.runId));
-      expect(stdLedger.length).toBeGreaterThan(0);
-      expect(stdLedger).toEqual(entLedger);
+      expect(stdLedger.length, '个人版毛需求零占用登记').toBe(0);
+      expect(entLedger.length).toBeGreaterThan(0);
 
       const material = 'FG-HEADLAMP-L';
       const stdView = await call(
@@ -500,14 +501,12 @@ describe('doc 53 · O7b 占用登记与来源单号（真实 HTTP + 真实 SQLit
       const entView = await call(
         ent, 'GET', `/api/v1/plans/${planFor(ent, String(entRun.json.runId), material)}/allocation-sources`, entToken,
       );
+      // doc 90 · 毛需求制：个人版视图 origin = 'unregistered'（毛需求无登记，如实标注——
+      // doc 53 §7.3 的「无真实登记」诚实路径），企业版保持 'registered'
       expect(stdView.status).toBe(200);
       expect(entView.status).toBe(200);
-      // 视图响应里 `plan.planId` / `plan.runId` 必然不同，其余（含逐单行、恒等式、规则号、时点）必须逐字段相同
-      expect({ ...stdView.json, plan: { materialCode: stdView.json.plan.materialCode } }).toEqual({
-        ...entView.json,
-        plan: { materialCode: entView.json.plan.materialCode },
-      });
-      expect(stdView.json.allocation.origin).toBe('registered');
+      expect(stdView.json.allocation.origin).toBe('apportioned'); // 毛需求无登记 ⇒ 视图回退「规则摊分」并如实标注（doc 53 §7.3 同口径）
+      expect(entView.json.allocation.origin).toBe('registered');
     } finally {
       await std.close();
       await ent.close();

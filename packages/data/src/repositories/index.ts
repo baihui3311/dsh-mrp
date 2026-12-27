@@ -35,6 +35,7 @@ import {
   PlanOrderRepository,
   PlanSourceRepository,
 } from './plan';
+import { DischargeDocRepositories } from './dischargeDocs';
 import { ErpOutboundRecordRepository, PlanDischargeRepository } from './planDischarge';
 import { AiSuggestionRepository, McpCallLogRepository } from './ai';
 import {
@@ -75,6 +76,7 @@ export interface BusinessRepositories {
   readonly inTransitLedger: InTransitLedgerRepository;
   readonly supplyBatch: SupplyBatchRepository;
   readonly snapshotHeader: SnapshotHeaderRepository;
+  readonly dischargeDocs: DischargeDocRepositories;
   readonly runTask: RunTaskRepository;
   readonly stageEvent: StageEventRepository;
   readonly runParameters: RunParametersRepository;
@@ -130,6 +132,7 @@ export function createBusinessRepositories(connection: SqliteConnection): Busine
     inTransitLedger: new InTransitLedgerRepository(connection),
     supplyBatch: new SupplyBatchRepository(connection),
     snapshotHeader: new SnapshotHeaderRepository(connection),
+    dischargeDocs: new DischargeDocRepositories(connection),
     runTask: new RunTaskRepository(connection),
     stageEvent: new StageEventRepository(connection),
     runParameters: new RunParametersRepository(connection),

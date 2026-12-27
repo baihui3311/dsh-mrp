@@ -96,15 +96,15 @@ describe('doc 71 · rail 默认收起（56px 图标档）', () => {
   it('③ 折叠态当前项可辨：当前分组按钮激活态 + tooltip 写「当前：X」；条目级 page 态仍唯一（=0）', () => {
     const html = shellHtml({ currentPath: '/runs' });
     // 激活态与「当前：X」tooltip 分开断言（属性顺序不做假设）
-    expect(html).toContain('data-group-label="5.6 MRP 运算"');
+    expect(html).toContain('data-group-label="计划与运算"');
     expect(html).toContain('railGroupBtnActive');
-    expect(html).toContain('aria-label="5.6 MRP 运算 · 当前：运算工作台"');
-    expect(html).toContain('title="5.6 MRP 运算 · 当前：运算工作台"');
+    expect(html).toContain('aria-label="计划与运算 · 当前：运算工作台"');
+    expect(html).toContain('title="计划与运算 · 当前：运算工作台"');
     // 换一条路径，激活组跟着走
     const plans = shellHtml({ currentPath: '/runs/current/plans' });
-    expect(plans).toContain('data-group-label="5.7 计划结果"');
+    expect(plans).toContain('data-group-label="计划结果"');
     expect(plans).toContain('railGroupBtnActive');
-    expect(plans).toContain('aria-label="5.7 计划结果 · 当前：计划结果"');
+    expect(plans).toContain('aria-label="计划结果 · 当前：计划结果"');
   });
 
   it('④ 展开覆盖（defaultRailExpanded: true）＝既有展开档：组头标签 + 条目链接 + page 当前态恰一条', () => {

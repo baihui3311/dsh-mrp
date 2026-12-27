@@ -164,7 +164,10 @@ export const MRP_ROLE_RULES: readonly RoleRule[] = [
   { path: '/api/v1/demand/*', method: 'POST', permission: 'write-demand' },
   { path: '/api/v1/demand/*', method: 'PUT', permission: 'write-demand' },
   { path: '/api/v1/demand/*', method: 'PATCH', permission: 'write-demand' }, // doc 76：销售订单部分更新（缺省回落原值）
-  { path: '/api/v1/demand/*:unapprove', method: 'POST', permission: 'write-demand' }, // doc 77 · D-6：反审核支线（approved→draft，零新状态）
+  // doc 91-⑤：`demand/*:unapprove` 死规则已删——单段通配 `*` 后带后缀 `:unapprove` 匹配不到多段真实路径
+  // `/orders/lines/L1:unapprove`，首命中永远被 :164 `demand/* POST` 拿走（同权限位）⇒ 该规则恒不生效，删除（实证见 doc 93 §MF-5）。
+  { path: '/api/v1/demand/*:close', method: 'POST', permission: 'write-demand' }, // doc 88 · UX 快赢：关单专用动作（仅 approved 可关，写审计）
+  { path: '/api/v1/production-orders/*', method: 'POST', permission: 'write-demand' }, // doc 88 · 投放生成链：生产订单四态动作（:confirm/:close/:cancel）
   { path: '/api/v1/demand/*', method: 'DELETE', permission: 'write-demand' },
   { path: '/api/v1/supply/*', method: 'POST', permission: 'write-supply' },
   { path: '/api/v1/supply/*', method: 'PUT', permission: 'write-supply' },

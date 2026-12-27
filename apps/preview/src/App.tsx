@@ -71,6 +71,8 @@ import {
   MRP11OrderEntry,
   MRP11SalesOrders,
   MRP12DemandPool,
+  MRP15bRequisitions,
+  MRP16ProductionOrders,
   MRP13Inventory,
   MRP14SupplyBatch,
   MRP15AISuggestions,
@@ -505,22 +507,28 @@ function Shell({ editionState }: { readonly editionState: EditionState }) {
         <Route path="/demand/forecasts" element={<MRP10Forecasts permissions={orgSession?.permissions} />} />
         <Route path="/demand/orders" element={<MRP11SalesOrders permissions={orgSession?.permissions} />} />
         <Route path="/demand/orders/new" element={<MRP11OrderEntry permissions={orgSession?.permissions} />} />
-        <Route
-          path="/demand/pool"
-          element={
-            <MRP12DemandPool timeZone={activeOrgTimeZone} onNavigate={(to) => navigate(to)} />
-          }
-        />
+        <Route path="/demand/pool" element={<MRP12DemandPool timeZone={activeOrgTimeZone} permissions={orgSession?.permissions} onNavigate={(to) => navigate(to)} />} />
+        <Route path="/demand/requisitions" element={<MRP15bRequisitions permissions={orgSession?.permissions} onNavigate={(to) => navigate(to)} />} />
+        <Route path="/production-orders" element={<MRP16ProductionOrders permissions={orgSession?.permissions} onNavigate={(to) => navigate(to)} />} />
+        {/* 批8（doc 98）：供应与库存两屏标准版（personal 档）菜单撤入口，路由保留（直链不 404）；personal 时屏头口径提示（文案与 PRD V2.29 同源） */}
         <Route
           path="/supply/inventory"
           element={
-            <MRP13Inventory permissions={orgSession?.permissions} timeZone={activeOrgTimeZone} />
+            <MRP13Inventory
+              permissions={orgSession?.permissions}
+              timeZone={activeOrgTimeZone}
+              edition={editionState.edition}
+            />
           }
         />
         <Route
           path="/supply/batches"
           element={
-            <MRP14SupplyBatch permissions={orgSession?.permissions} timeZone={activeOrgTimeZone} />
+            <MRP14SupplyBatch
+              permissions={orgSession?.permissions}
+              timeZone={activeOrgTimeZone}
+              edition={editionState.edition}
+            />
           }
         />
         {/* docs/98 · item 28：MRP-15 接会话权限位、plan-execution 功能位三态、许可只读态与组织时区 */}

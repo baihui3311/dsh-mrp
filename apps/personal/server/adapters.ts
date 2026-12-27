@@ -5,7 +5,7 @@
  * 适配器只做形状与同步/异步转换，**不含业务规则**。
  * 领域层与应用层不感知具体数据库。
  */
-import type { BusinessRepositories, SqliteConnection } from '@mrp/data';
+import { DischargeDocRepositories, type BusinessRepositories, type SqliteConnection } from '@mrp/data';
 import { applyPlanStatusChange, type PlanStatusChangeInput } from '@mrp/core';
 import type {
   AuditRecord,
@@ -30,6 +30,7 @@ import type {
   CustomerRepo,
   DemandRepo,
   /* docs/91 · M2 · A-6：下推单据与 ERP 出向回写队列（PRD 6.2 / 3.6） */
+  DischargeDocRepo,
   DischargeRepo,
   DischargeType,
   ErpOutboundQueueRecord,
@@ -82,6 +83,7 @@ export interface AdaptedDeps {
   readonly planRepo: PlanRepo;
   /* docs/91 · M2 · A-6：下推单据与 ERP 出向回写队列（PRD 6.2 / 3.6） */
   readonly dischargeRepo: DischargeRepo;
+  readonly docRepo: DischargeDocRepo;
   readonly erpOutboundRepo: ErpOutboundRepo;
   readonly setupRepo: SetupRepo;
   readonly auditRepo: AuditRepo;
@@ -544,6 +546,9 @@ export function createAdapters(
 
   /* ───────────── docs/91 · M2 · A-6：下推单据与 ERP 出向回写队列 ───────────── */
 
+  // doc 88 · 投放生成链（个人版单据化）：采购申请 / 生产订单仓储（同连接同事务边界）
+  const docRepo: DischargeDocRepo = new DischargeDocRepositories(connection);
+
   const dischargeRepo: DischargeRepo = {
     async append(rows: readonly PlanDischargeRecord[]) {
       for (const row of rows) repos.planDischarge.insert(row);
@@ -814,6 +819,7 @@ export function createAdapters(
     runRepo,
     planRepo,
     dischargeRepo,
+    docRepo,
     erpOutboundRepo,
     setupRepo,
     auditRepo,

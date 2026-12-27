@@ -13,6 +13,7 @@
  *  - 错误漏斗：400/409 带 `details.field` 且字段已知 → 字段级红字；其余（含 403 四码）→
  *    `CreateFormError` → `LicenseErrorState` 结构化漏斗；错误绝不编造成功。
  */
+import { triggerBlobDownload, type DownloadDeps } from './excelImportModel';
 import { ApiError } from '@mrp/api-client';
 import type { ApiClient } from '@mrp/api-client';
 
@@ -41,6 +42,16 @@ export const DEMAND_ORDERS_PATH = '/api/v1/demand/orders';
 export const DEMAND_POOL_PATH = '/api/v1/demand/pool';
 export const SUPPLY_INVENTORY_PATH = '/api/v1/supply/inventory';
 export const SUPPLY_BATCHES_PATH = '/api/v1/supply/batches';
+
+/**
+ * 批8（doc 98 · PRD V2.29 定稿）：供应与库存两屏（MRP-13 / MRP-14）个人版**菜单撤入口**后，
+ * 直链访问的屏头口径提示——措辞与 PRD V2.29 范围声明同源（5.5 章头 / 1.4 版本分层表）：
+ * 屏组件与路由保留不删，标准版按毛需求运算不读供应侧，本屏数据不参与运算；
+ * 企业版能力口径照旧（PRD D.12 / D.13）。屏侧判据在 MRP13/MRP14 外层组件（`edition === 'personal'`，
+ * 与导航撤入口、内核 `grossRequirementsOnly` 同源同串）。
+ */
+export const SUPPLY_EDITION_NOTE =
+  '标准版按毛需求运算（BOM 直接展开，不扣库存/在途），本屏数据不参与运算；供应与库存模块为企业版能力。';
 
 const withId = (base: string, id: string): string => `${base}/${encodeURIComponent(id)}`;
 
@@ -1843,6 +1854,46 @@ export async function unapproveOrderLine(
   lineId: string,
 ): Promise<void> {
   await request.request(`/api/v1/demand/orders/lines/${encodeURIComponent(lineId)}:unapprove`, { method: 'POST' });
+}
+
+/** doc 88 · UX 快赢批：前端 CSV 导出（UTF-8 BOM 兼容 Excel 直开；triggerBlobDownload 同一下载通道） */
+export function downloadCsv(fileName: string, rows: readonly (string | number | null)[][], deps: DownloadDeps = {}): void {
+  const csv = rows
+    .map((row) => row.map((cell) => {
+      const text = cell === null || cell === undefined ? '' : String(cell);
+      return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+    }).join(','))
+    .join('\r\n');
+  const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' });
+  triggerBlobDownload(blob, fileName, deps);
+}
+
+/** doc 88 · UX 快赢批：关单专用动作（仅 approved 可关；服务端 :close 写审计） */
+export async function closeOrderLine(
+  request: ApiRequester,
+  lineId: string,
+  reload: () => void,
+): Promise<WriteOutcome> {
+  const outcome = await request.request<WriteOutcome>(`${orderLinePath(lineId)}:close`, {
+    method: 'POST',
+    body: {},
+  });
+  reload();
+  return outcome;
+}
+
+/** doc 88 · UX 快赢批：审核（draft → approved，PUT 改状态；closed 不可经此路径） */
+export async function approveOrderLine(
+  request: ApiRequester,
+  lineId: string,
+  reload: () => void,
+): Promise<WriteOutcome> {
+  const outcome = await request.request<WriteOutcome>(orderLinePath(lineId), {
+    method: 'PUT',
+    body: { status: 'approved' },
+  });
+  reload();
+  return outcome;
 }
 
 export async function stopOrderLine(

@@ -164,6 +164,14 @@ export function MRP03Runs({ orgId, runsApi, canSaveParameters, selectedRunId, on
           </Button>
         }
       />
+      <Card>
+        <CardContent>
+          <p style={{ margin: 0, lineHeight: 1.8 }}>
+            <strong>流程边界</strong>：本部署按毛需求运算（BOM 直接展开，不扣库存/在途）——销售/预测录入 → 选方案运算 → 计划订单 → 投放生成采购申请与生产订单。
+            净需求为企业版能力（库存/在途数据由接口对接客户现有系统）；采购执行 / 生产执行纵深不在本部署。
+          </p>
+        </CardContent>
+      </Card>
 
       {actionError ? (
         <p role="alert" className="mrp-page__subtitle">

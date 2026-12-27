@@ -180,21 +180,24 @@ export function gateTitleOf(item: ShellNavItem, lockedStillNavigable: boolean): 
  * flyout / 折叠展开 / 窄屏抽屉三档渲染吃同一份 `shellGroups()` 输出 ⇒ 排序只改这一处，三档一致。
  */
 const GROUP_DISPLAY_ORDER: readonly string[] = [
-  '5.6', // MRP 运算
-  '5.7', // 计划结果
-  '5.4', // 需求管理
-  '5.5', // 供应与库存
-  '5.8', // AI 与 MCP
-  '5.9', // 集成（企业版）
-  '5.3', // 主数据（基础资料殿后区起）
-  '5.2', // 组织与账套
-  '5.1', // 初始化引导
-  '5.10', // 系统管理（最后）
+  '销售管理', // 业务首组（紧跟概览：销售订单/预测/需求池）
+  '采购管理', // doc 88 投放生成链
+  '生产管理', // doc 88 投放生成链
+  '计划与运算', // 5.6
+  '计划结果', // 5.7
+  '供应与库存', // 5.5
+  'AI 与 MCP', // 5.8
+  '集成（企业版）', // 5.9
+  '基础资料', // 5.3（基础资料殿后区起）
+  '组织与账套', // 5.2
+  '初始化引导', // 5.1
+  '系统设置', // 5.10（最后）
 ];
 
 const groupDisplayRank = (label: string): number => {
-  const index = GROUP_DISPLAY_ORDER.indexOf(groupChapterOf(label));
-  return index === -1 ? -1 : index; // 未登记章节（含无组头条目组）排最前，保持旧形态兜底
+  // doc 85b · 菜单业务域化：GROUP_DISPLAY_ORDER 现在按**组全名**匹配（组名已去 PRD 章节号）
+  const index = GROUP_DISPLAY_ORDER.indexOf(label.trim());
+  return index === -1 ? GROUP_DISPLAY_ORDER.length : index; // 未登记组排最后，不遮已登记业务组
 };
 
 /**
@@ -274,6 +277,9 @@ export function matchesQuery(item: NavItem, query: string): boolean {
 export const NAV_ICON_BY_KEY: Readonly<Record<string, IconName>> = {
   /* 概览 */
   'mrp-03-overview': 'intel',
+  /* doc 88 投放生成链：采购申请 / 生产订单 */
+  'mrp-24': 'box',
+  'mrp-25': 'tasks',
   /* 数据准备：5.2 组织与账套 + 5.3 主数据 */
   'mrp-19': 'org',
   'mrp-06': 'layers',

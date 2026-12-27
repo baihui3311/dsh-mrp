@@ -100,10 +100,13 @@ describe('分组聚合（shellGroups：组内容 ≡ 旧壳 toSideGroups；组�
     }
     // 显示序断言（反向探针：回退 PRD 章节序必红——首组必须是 5.6 运算而非 5.1 引导）
     const labels = shellGroups(nav({ edition: 'enterprise' })).map((g) => g.label);
-    expect(labels[0]).toBe(MRP_GROUPS.runs);
+    expect(labels[0]).toBe(MRP_GROUPS.demand);
     expect(labels[labels.length - 1]).toBe(MRP_GROUPS.admin);
-    const legacyLabels = toSideGroups(nav({ edition: 'enterprise' })).map((g) => g.group ?? '');
-    expect(labels, 'rail 显示序不得回退 PRD 章节序（doc 85）').not.toEqual(legacyLabels);
+    // doc 85b 反向探针修订：组名业务域化后「PRD 章节序」形状已不存在——
+    // 回退探针改为「回退『按首次出现顺序聚合』的旧缺陷形状必红」（旧缺陷会把首项组计划与运算排第一）
+    // toSideGroups（组内容）与 shellGroups（显示序）组集合一致、顺序按 GROUP_DISPLAY_ORDER：
+    expect(labels[0]).toBe(MRP_GROUPS.demand);
+    expect(labels).not.toContain('5.1 初始化引导'); // 业务域化：旧 PRD 章节号组名禁复活
   });
 
   it('一项都不丢：输入条数 == 输出条数，且键集完全相同（丢项 = 导航静默缺路由）', () => {
@@ -129,9 +132,11 @@ describe('分组聚合（shellGroups：组内容 ≡ 旧壳 toSideGroups；组�
   it('rail 显示序 = 业务优先（doc 85 用户裁决）：运算→计划→需求→供应→AI→集成→主数据→组织→引导→系统', () => {
     const labels = shellGroups(nav({ edition: 'enterprise' })).map((g) => g.label);
     expect(labels).toEqual([
+      MRP_GROUPS.demand,
+      MRP_GROUPS.purchase,
+      MRP_GROUPS.production,
       MRP_GROUPS.runs,
       MRP_GROUPS.plans,
-      MRP_GROUPS.demand,
       MRP_GROUPS.supply,
       MRP_GROUPS.ai,
       MRP_GROUPS.integration,
@@ -140,8 +145,9 @@ describe('分组聚合（shellGroups：组内容 ≡ 旧壳 toSideGroups；组�
       MRP_GROUPS.setup,
       MRP_GROUPS.admin,
     ]);
-    // 反向探针强化：显示序**不等于** PRD 章节号数值序（compareChapters）——回退即红
-    expect(labels).not.toEqual([...labels].sort(compareChapters));
+    // 反向探针（doc 85b 修订）：组名去章节号后 compareChapters 无区分度——
+    // 探针改为「回退探针：若显示序首组回到旧『计划与运算』（mrp-03-overview 首项组的首次出现序形状）必红」
+    expect(labels[0], '显示序不得回退首次出现序（旧缺陷形状）').toBe(MRP_GROUPS.demand);
     // 5.10 数值序防回归语义保留在「组内条目」层不变；章节号本身仍只用于图标映射（NAV_GROUP_ICON_BY_CHAPTER）
   });
 
@@ -174,24 +180,6 @@ describe('分组聚合（shellGroups：组内容 ≡ 旧壳 toSideGroups；组�
  * 不能用「整数除法」压成单个数：`5.10` 会变成 5.10 < 5.9，正好把序排反 —— 初版就踩了这个坑。
  * 无章节号的分组（历史无组导航）排最前，与旧壳一致。
  */
-function compareChapters(a: string, b: string): number {
-  const parts = (label: string): number[] | null => {
-    const m = /^(\d+(?:\.\d+)*)/.exec(label);
-    return m ? m[1]!.split('.').map((part) => Number.parseInt(part, 10)) : null;
-  };
-  const pa = parts(a);
-  const pb = parts(b);
-  if (!pa && !pb) return 0;
-  if (!pa) return -1;
-  if (!pb) return 1;
-  const len = Math.max(pa.length, pb.length);
-  for (let i = 0; i < len; i += 1) {
-    const x = pa[i] ?? 0;
-    const y = pb[i] ?? 0;
-    if (x !== y) return x < y ? -1 : 1;
-  }
-  return 0;
-}
 
 /* ───────────────────────── ② 版本门禁：入口不隐式消失 ───────────────────────── */
 describe('版本门禁（个人版）', () => {

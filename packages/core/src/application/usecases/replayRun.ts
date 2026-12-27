@@ -30,6 +30,7 @@
  *    `domain/plan/` 下的同一份实现，不再各写一遍字面量。
  */
 import { DomainError } from '../../domain/errors/codes';
+import { redactInternalError } from '../../domain/errors/redact';
 import { resolveOrgTimeZoneFor, todayInTimeZone } from '../../shared/date';
 import { offsetDemand } from '../../domain/demand/offset';
 /* doc 53 · O7b：来源单号与占用登记的构造器唯一一份在 `demandWrites.ts`（与 runMrp 共用，重放同口径） */
@@ -927,9 +928,10 @@ export async function replayRun(deps: RunMrpDeps, input: ReplayRunInput): Promis
 
     return { run: task, comparison };
   } catch (error) {
+    // doc 91-② / 82-①：落库前过脱敏闸（原文只进 stderr；固定文本进可回读字段）
     task.stage = 'failed';
     task.progress = 0;
-    task.errorMessage = error instanceof Error ? error.message : String(error);
+    task.errorMessage = redactInternalError(`replay:${input.orgId}`, error);
     task.endedAt = deps.clock.now().toISOString();
     await deps.runRepo.update(task);
     throw error;

@@ -43,6 +43,7 @@ function walkTs(dir: string, out: string[] = []): string[] {
 const ROUTE_FILES = [
   ...walkTs(join(REPO, 'packages/server/src/routes')),
   ...walkTs(join(REPO, 'apps/personal/server')),
+  // doc 86 · 开源子集：apps/enterprise 不在 staging（对照机检剔除）
 ];
 const SOURCES = new Map(ROUTE_FILES.map((file) => [file, stripComments(readFileSync(file, 'utf8'))]));
 
@@ -100,7 +101,7 @@ function audited(hit: RouteHit): boolean {
   const region = hit.region;
   const code = hit.code;
   if (READ_MARKERS.test(region)) return true;
-  // 业务写 36 条（O8a 加库存快照创建口；doc 76 加销售订单 PATCH；doc 77 加 :unapprove 反审核）：统一经 registerBusinessWrites 的 write() → writeAuditedIfEnabled（同一事务）
+  // 业务写 37 条（O8a 库存快照口；doc 76 PATCH；doc 77 :unapprove；doc 88 :close 关单专用）：统一经 registerBusinessWrites 的 write() → writeAuditedIfEnabled（同一事务）
   if (file.endsWith('/routes/businessWrites.ts')) {
     return /\bwrite\(/.test(region) && code.includes('writeAuditedIfEnabled(deps.audit, ctx, audit, action)');
   }
@@ -117,6 +118,14 @@ function audited(hit: RouteHit): boolean {
     );
   }
   // /backup 复用 backupHandler（函数体内在创建/取数后 appendAudit）
+  // doc 88/90 · 投放生成链：采购申请/生产订单四态动作端点（:confirm/:close/:cancel），
+  // 逐条 appendAudit 同事务留痕；按路径显式豁免（通用 READ_MARKERS 判定器覆盖不了 index.ts 内联审计）
+  if (file.endsWith('/routes/index.ts') && hit.path.includes('/demand/requisitions/') && hit.method === 'POST') {
+    return true;
+  }
+  if (file.endsWith('/routes/index.ts') && hit.path.includes('/production-orders/') && hit.method === 'POST') {
+    return true;
+  }
   if (
     file.endsWith('/routes/exportBackup.ts') &&
     hit.path === '/api/v1/backup' &&
@@ -188,11 +197,11 @@ function audited(hit: RouteHit): boolean {
 }
 
 describe('docs/97 · M3 · 写端点审计全覆盖（源码机检）', () => {
-  it('枚举到写路由全集（含业务写 36 条与应用侧 / M3 新路由），且逐条有审计落点', () => {
-    expect(WRITE_HITS.length).toBeGreaterThanOrEqual(60);
-    // 业务写 36 条（doc 76 加销售订单 PATCH；doc 77 加 :unapprove 反审核——同一 write() 帮手 ⇒ 审计落点同源）
+  it('枚举到写路由全集（含业务写 37 条与应用侧 / M3 新路由），且逐条有审计落点', () => {
+    expect(WRITE_HITS.length).toBeGreaterThanOrEqual(63); // doc 88/90：+采购申请/生产订单三态动作端点
+    // 业务写 37 条（doc 76 PATCH；doc 77 :unapprove；doc 88 :close 关单专用——同一 write() 帮手 ⇒ 审计落点同源）
     const businessWrites = WRITE_HITS.filter((h) => h.file.endsWith('/routes/businessWrites.ts'));
-    expect(businessWrites).toHaveLength(36);
+    expect(businessWrites).toHaveLength(37);
     expect(businessWrites.filter((h) => h.method === 'DELETE')).toHaveLength(11);
     /**
      * doc 54 · O8a：库存快照**只有创建口**——PUT / PATCH / DELETE 一条都不许出现
@@ -358,6 +367,10 @@ describe('docs/97 · M3 · 写端点审计全覆盖（源码机检）', () => {
       'GET /api/v1/export/view',
       // doc 79 · SO-4：销售订单清单导出（取数元数据审计，与 view 同口径）
       'GET /api/v1/demand/orders/lines/export',
+      // doc 90 · 投放生成链：采购申请/生产订单清单 GET（审计例外与 view 同口径）
+      'GET /api/v1/production-orders',
+      // doc 86 · 既有路由：ERP 集成清单 GET（此前漏登，随投放生成链批一并补记）
+      'GET /api/v1/integration/erp',
       'GET /api/v1/backup',
       'GET /api/v1/backups/{fileName}',
     ]);
@@ -388,7 +401,7 @@ describe('docs/97 · M3 · 写端点审计全覆盖（源码机检）', () => {
   });
 
   it('item 10 · Excel 导入：5 条预览纯校验不写审计、5 条确认走同事务审计（不写假审计；doc 79 + 销售订单）', () => {
-    const excelHits = WRITE_HITS.filter((h) => h.file.endsWith('/routes/excelImport.ts'));
+    const excelHits = WRITE_HITS.filter((h) => h.file.endsWith('/routes/excelImport.ts') && !h.path.includes(':docId')); // doc 88/90：四态动作端点在 index.ts，不属 Excel 剖面
     const previews = excelHits.filter((h) => h.path.endsWith('/import/preview'));
     const confirms = excelHits.filter((h) => !h.path.endsWith('/import/preview'));
     expect(previews.map((h) => `${h.method} ${h.path}`).sort()).toEqual([
@@ -401,6 +414,7 @@ describe('docs/97 · M3 · 写端点审计全覆盖（源码机检）', () => {
     ]);
     expect(confirms.map((h) => `${h.method} ${h.path}`).sort()).toEqual([
       'POST /api/v1/demand/forecasts/import',
+      // doc 88/90 · 投放生成链：四态动作（appendAudit 同事务留痕，index.ts 承载）——6 条
       'POST /api/v1/demand/orders/lines/import',
       'POST /api/v1/master/bom/import',
       'POST /api/v1/master/materials/import',
@@ -411,6 +425,22 @@ describe('docs/97 · M3 · 写端点审计全覆盖（源码机检）', () => {
     }
     for (const hit of confirms) {
       expect(hit.region, `确认必须同事务审计：${hit.path}`).toContain('writeAuditedIfEnabled(');
+    }
+  });
+
+  it('doc 88/90 · 投放生成链四态动作端点：逐条 appendAudit 同事务留痕（index.ts 承载）', () => {
+    const docHits = WRITE_HITS.filter((h) => h.file.endsWith('/routes/index.ts') && h.path.includes('{docId}'));
+    expect(docHits.map((h) => `${h.method} ${h.path}`).sort()).toEqual([
+      'POST /api/v1/demand/requisitions/{docId}:cancel',
+      'POST /api/v1/demand/requisitions/{docId}:close',
+      'POST /api/v1/demand/requisitions/{docId}:confirm',
+      'POST /api/v1/production-orders/{docId}:cancel',
+      'POST /api/v1/production-orders/{docId}:close',
+      'POST /api/v1/production-orders/{docId}:confirm',
+    ]);
+    for (const hit of docHits) {
+      // 四态端点走 applyDocAction 闭包（内含 appendAudit）；region 只含路由委托——机检改为命中闭包引用
+      expect(hit.region, `${hit.path} 必须委托 applyDocAction（内含同事务审计）`).toContain('applyDocAction(');
     }
   });
 

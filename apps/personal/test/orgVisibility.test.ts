@@ -296,7 +296,7 @@ describe('docs/76 · 创建组织 → 可见范围与会话一致（真实 HTTP�
 /* ───────────── ⑤ 机检 + 反向探针 ───────────── */
 
 describe('docs/76 · 机检与反向探针', { timeout: 20_000 }, () => {
-  it('⑤ 正向：orgs.ts 处理链存在授予步骤，装配已接线（doc 86 · 开源子集：企业版对照剔除）', () => {
+  it('⑤ 正向：orgs.ts 处理链存在授予步骤，两版装配都接线', () => {
     expect(grantWired(ORGS_ROUTE, PERSONAL_MAIN)).toBe(true);
   });
 

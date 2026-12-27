@@ -41,6 +41,7 @@ import {
   EMPTY_ON_HAND_BATCH_FORM,
   MASTER_MATERIALS_PATH,
   PERM_WRITE_SUPPLY,
+  SUPPLY_EDITION_NOTE,
   SUPPLY_INVENTORY_PATH,
   SUPPLY_INVENTORY_SNAPSHOTS_PATH,
   SUPPLY_TYPES,
@@ -129,6 +130,11 @@ export interface MRP13InventoryProps {
   readonly readOnly?: boolean;
   readonly request?: ApiRequester;
   readonly timeZone?: string | null;
+  /**
+   * 批8（doc 98）：许可版本档位。`personal` ⇒ 屏头口径提示（菜单已撤入口、直链可达的兜底说明，
+   * 文案 `SUPPLY_EDITION_NOTE` 与 PRD V2.29 同源）；企业版 / 未取到不渲染。
+   */
+  readonly edition?: 'personal' | 'enterprise' | null;
 }
 
 interface InventoryViewProps {
@@ -143,6 +149,8 @@ interface InventoryViewProps {
   readonly snapshots: ResourceState<SnapshotsData>;
   readonly onOpenCapture: () => void;
   readonly onOpenImport: () => void;
+  /** 批8（doc 98）：personal 直链兜底口径提示；空 = 不渲染（企业版 / 档位未知） */
+  readonly editionNote?: string | null;
 }
 
 export function MRP13InventoryView({
@@ -156,6 +164,7 @@ export function MRP13InventoryView({
   snapshots,
   onOpenCapture,
   onOpenImport,
+  editionNote = null,
 }: InventoryViewProps) {
   const onHandColumns: DataColumn[] = [
     { key: 'snapshotNo', label: '快照号', type: 'text' },
@@ -184,6 +193,11 @@ export function MRP13InventoryView({
   return (
     <div className="mrp-page">
       <PageHeader title="库存快照" subtitle="快照落库后不可修改，重算只能引用快照；数值不做二次估算。" />
+      {editionNote ? (
+        <div className="mrp-edition-note" data-edition-note="personal" role="note">
+          {editionNote}
+        </div>
+      ) : null}
       {notice ? (
         <Badge tone="success" role="status">
           {notice}
@@ -510,7 +524,13 @@ export function InventorySnapshotFormDialog({
   );
 }
 
-export function MRP13Inventory({ permissions, readOnly: readOnlyProp, request, timeZone }: MRP13InventoryProps = {}) {
+export function MRP13Inventory({
+  permissions,
+  readOnly: readOnlyProp,
+  request,
+  timeZone,
+  edition,
+}: MRP13InventoryProps = {}) {
   const readOnlyFromContext = useLicenseReadOnly();
   const readOnly = readOnlyProp ?? readOnlyFromContext;
   const requester: ApiRequester = request ?? client;
@@ -663,6 +683,7 @@ export function MRP13Inventory({ permissions, readOnly: readOnlyProp, request, t
         snapshots={snapshotsRes}
         onOpenCapture={openCapture}
         onOpenImport={importCtl.openDialog}
+        editionNote={edition === 'personal' ? SUPPLY_EDITION_NOTE : null}
       />
       <InventorySnapshotFormDialog
         open={captureOpen}

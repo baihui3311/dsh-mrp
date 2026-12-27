@@ -30,6 +30,7 @@ import { migration0023 } from './0023_stage_event_detail';
 import { migration0024 } from './0024_plan_order_locked';
 import { migration0025 } from './0025_plan_allocation_source';
 import { migration0026 } from './0026_sales_order_line_field_extension';
+import { migration0027 } from './0027_discharge_document_generation';
 import type { MigrationDefinition } from './types';
 
 /**
@@ -73,6 +74,7 @@ export const BUSINESS_MIGRATIONS: readonly MigrationDefinition[] = [
   migration0024,
   migration0025,
   migration0026,
+  migration0027,
 ];
 
 /**

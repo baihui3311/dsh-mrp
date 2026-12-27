@@ -278,12 +278,12 @@ describe('⑥ 导航按权限隐去「用户与权限」入口（路由不移除
 
   it('机检：buildMrpNavItems 必须按 permissions 过滤 mrp-21（反向探针：无条件渲染的合成版判红）', () => {
     const src = stripComments(SHELL_SRC);
-    // 过滤逻辑在场：mrp-21 需要 manage-users
+    // 过滤逻辑在场：mrp-21 需要 manage-users（批8 后该过滤作用于 editionFiltered 链，锚串同步）
     expect(src).toContain("it.key !== 'mrp-21' || options.permissions!.includes('manage-users')");
     // 反向探针：把过滤换成「无条件渲染」的合成版 → 机检判红
     const corrupted = SHELL_SRC.replace(
-      "withCurrent.filter((it) => it.key !== 'mrp-21' || options.permissions!.includes('manage-users'))",
-      'withCurrent',
+      "editionFiltered.filter((it) => it.key !== 'mrp-21' || options.permissions!.includes('manage-users'))",
+      'editionFiltered',
     );
     expect(corrupted).not.toBe(SHELL_SRC);
     const corruptedCode = stripComments(corrupted);

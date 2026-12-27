@@ -24,3 +24,4 @@ export * from './sample/dataset';
 // item 9 · 第 3 项：调休上班例外的独立数据集（显式播种，不默认混入 CAL-STD）
 export * from './sample/makeupWorkdayDataset';
 export { seedMakeupWorkdaySample } from './sample/makeupWorkdaySeed';
+export { DischargeDocRepositories } from './repositories/dischargeDocs';

@@ -403,8 +403,6 @@ export const PACKAGE_LEVEL_EXEMPTIONS: readonly Exemption[] = [];
  * 总豁免 18 → 17；两处测试断言同步收紧为包级精确 0、总精确 17。
  */
 export const APP_TO_APP_EXEMPTIONS: readonly Exemption[] = [
-  // doc 86 · 开源同步批：staging 子集不含 apps/enterprise ⇒ 账本 14 条 enterprise 指向条目剔除，
-  // 保留 personal→key-portal(rateLimit) 实现复用 3 条；棘轮基线在子集换挡为 3（只减不增，doc 86 §四闸）
   {
     file: 'apps/personal/server/main.ts',
     specifier: '../../key-portal/server/rateLimit',

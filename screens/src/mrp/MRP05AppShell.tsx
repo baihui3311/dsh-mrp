@@ -97,18 +97,20 @@ export const MRP_MODULES = {
   system: '系统与集成',
 } as const;
 
-/** 下拉分组标题：**逐字取 PRD 05 章原词**，不自创、不改字 */
+/** 下拉分组标题：**业务域命名**（doc 85/88b 用户裁决：菜单业务域化，显示序与 PRD 章节序解耦；PRD 章节编号零改动，原则登记 doc 14） */
 export const MRP_GROUPS = {
-  setup: '5.1 初始化引导',
-  org: '5.2 组织与账套',
-  master: '5.3 主数据',
-  demand: '5.4 需求管理',
-  supply: '5.5 供应与库存',
-  runs: '5.6 MRP 运算',
-  plans: '5.7 计划结果',
-  ai: '5.8 AI 与 MCP',
-  integration: '5.9 集成（企业版）',
-  admin: '5.10 系统管理',
+  setup: '初始化引导',
+  org: '组织与账套',
+  master: '基础资料',
+  demand: '销售管理',
+  supply: '供应与库存',
+  runs: '计划与运算',
+  plans: '计划结果',
+  purchase: '采购管理',
+  production: '生产管理',
+  ai: 'AI 与 MCP',
+  integration: '集成（企业版）',
+  admin: '系统设置',
 } as const;
 
 /**
@@ -163,6 +165,9 @@ export function buildMrpNavItems(options: {
 
     /* 需求 —— 5.4 需求管理（3 条 → 直达 + 页内页签） */
     item('mrp-10', '预测批次与行', '/demand/forecasts', MRP_MODULES.demand, MRP_GROUPS.demand),
+    // doc 90 · 投放生成链：采购申请 / 生产订单（个人版单据化；业务域组名）
+    item('mrp-24', '采购申请', '/demand/requisitions', MRP_MODULES.demand, MRP_GROUPS.purchase),
+    item('mrp-25', '生产订单', '/production-orders', MRP_MODULES.compute, MRP_GROUPS.production),
     item('mrp-11', '销售订单', '/demand/orders', MRP_MODULES.demand, MRP_GROUPS.demand),
     item('mrp-12', '需求池', '/demand/pool', MRP_MODULES.demand, MRP_GROUPS.demand),
 
@@ -224,10 +229,26 @@ export function buildMrpNavItems(options: {
    */
   const winner = findActiveNavItem(items, currentPath);
   const withCurrent = items.map((entry) => ({ ...entry, current: winner !== null && entry.key === winner.key }));
+  /*
+   * 批8（doc 98 · PRD V2.29 定稿收口）：供应与库存两屏（mrp-13 库存快照 / mrp-14 供应批次）
+   * **个人版菜单撤入口、企业版保留**（PRD 1.4 版本分层表 / 5.5 章头 / D.12·D.13）。
+   * 判据与内核毛需求制分支**同源**：服务端在 `packages/server/src/routes/index.ts` 把
+   * `resolveVerify().edition === 'personal'` 注入 `runMrp` 的 `grossRequirementsOnly`
+   * （个人版纯毛需求运算、不读供应侧）；导航吃同一判据串 `edition === 'personal'`，
+   * 不另造第二口径（机检钉同串，见 screens/test/supplyMenuEdition.test.ts）。
+   * `edition === null`（许可快照未取到）**不撤**——与 editionGate「不门禁」既定口径一致。
+   * **屏组件与路由保留**：直链访问仍可达，屏头按 personal 给口径提示（见 App.tsx 两 Route）；
+   * 「供应与库存」组随两条目撤除自然消失（分组由条目聚合，无空组）。
+   * docs/75 的「用户与权限」隐入口是**权限位**口径、保留不动；本条是**版本档位**口径。
+   */
+  const editionFiltered =
+    edition === 'personal'
+      ? withCurrent.filter((it) => it.key !== 'mrp-13' && it.key !== 'mrp-14')
+      : withCurrent;
   // docs/75：无 manage-users → 隐去「用户与权限」入口（路由保留，直访仍 403 结构化错误态）
   const visible =
     options.permissions === undefined
-      ? withCurrent
-      : withCurrent.filter((it) => it.key !== 'mrp-21' || options.permissions!.includes('manage-users'));
+      ? editionFiltered
+      : editionFiltered.filter((it) => it.key !== 'mrp-21' || options.permissions!.includes('manage-users'));
   return visible;
 }

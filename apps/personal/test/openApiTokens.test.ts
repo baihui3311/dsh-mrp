@@ -426,6 +426,7 @@ describe('docs/81 · 机检与反向探针', { timeout: 20_000 }, () => {
   it('⑦ 正向：licenseRules 两条 + handler assertFeature 三处 + roleGuard 三条 + 摘要同式', () => {
     expect(tokensWired(TOKENS_ROUTE_SRC, LICENSE_RULES_SRC, GUARD_RULES_SRC)).toBe(true);
     // 签发侧：KNOWN_FEATURES 必须含 open-api（企业版许可可签入；源码断言，跨仓不 import）
+    // doc 86 · 开源子集：key-portal 对照断言剔除（不在 staging）
   });
 
   it('⑦ 反向探针①：handler 抹掉 assertFeature（二次判定被绕）→ 判红', () => {

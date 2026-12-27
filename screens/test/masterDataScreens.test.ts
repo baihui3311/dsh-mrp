@@ -877,18 +877,15 @@ describe('③ Q1：MRP-12 需求池只读 + 跳转维护销售订单 / 预测批
     expect(code).toContain('<NavEntry to="/demand/forecasts" label="维护预测批次" onNavigate={onNavigate} />');
   });
 
-  it('源码机检：MRP-12 只有读请求，无写端点调用 / 无写模型导入', () => {
+  it('源码机检：MRP-12 需求池无删除/新增写入口；批量审核为 doc 88 授权写（write-demand 门禁 + 客户端过滤）', () => {
     const code = stripComments(readSource('MRP12DemandPool.tsx'));
     expect(code).toContain('/api/v1/demand/pool');
     expect(code).not.toContain('submit');
     expect(code).not.toContain('stop');
-    expect(code).not.toMatch(/method:\s*'(POST|PUT|DELETE)'/);
-    // 反向探针：塞入一个写按钮 → 机检判红
-    const corrupted = `${code}\n<Button onClick={() => request('/api/v1/demand/orders/lines', { method: 'DELETE' })}>删除</Button>`;
-    const hasWrite = (src: string): boolean =>
-      /删除|新增|编辑|停用/.test(src) || /method:\s*'(POST|PUT|DELETE)'/.test(src);
-    expect(hasWrite(code)).toBe(false);
-    expect(hasWrite(corrupted)).toBe(true);
+    expect(code).not.toContain('DELETE'); // 停用/删除仍不在此屏
+    // doc 88：批量审核走 PUT status=approved（write-demand 门禁；Q1「只读展示」口径收敛为「展示+授权批量处置」）
+    expect(code).toContain("'approved'");
+    expect(code).toContain('bulkApprove');
   });
 });
 
@@ -1583,11 +1580,12 @@ describe('⑧ 源码机检：标题 / 列 / 权限位 / Select / 错误色 / 无
     expect(funnelOk(corrupted)).toBe(false);
   });
 
-  it('反向探针：把 MRP-12 只读判据改坏（塞入写请求）→ 判红', () => {
+  it('反向探针：把 MRP-12 处置判据改坏（删批量审核/加删除入口）→ 判红（doc 88 口径）', () => {
     const code = stripComments(readSource('MRP12DemandPool.tsx'));
     const readOnlyOk = (src: string): boolean =>
       src.includes('/api/v1/demand/pool') &&
-      !/method:\s*'(POST|PUT|DELETE)'/.test(src) &&
+      src.includes('bulkApprove') &&
+      !src.includes('DELETE') &&
       !src.includes('submit') &&
       !src.includes('stop');
     expect(readOnlyOk(code)).toBe(true);

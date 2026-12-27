@@ -17,6 +17,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { matchRoleRule } from '../src/middleware/roleGuard';
+import { matchPath } from '../src/middleware/pathMatch';
 
 const REPO = resolve(import.meta.dirname, '../../..');
 
@@ -272,12 +273,15 @@ describe('MRP 线 · 按域权限位（O-4 收口：改宽型旁路必须判红�
     expect(got).toEqual(['read', 'read', 'read']);
   });
 
-  it('doc 77 · D-6 反审核支线规则在位（:unapprove → write-demand；漏配即 fail-closed 403）', () => {
-    expect(rulesSourceText).toContain("'/api/v1/demand/*:unapprove'");
-    expect(rulesSourceText).toContain("method: 'POST'");
-    // 反向探针：抹掉反审核规则 → 判红（approved 行将无法撤回参与运算）
-    const corrupted = rulesSourceText.replace("/api/v1/demand/*:unapprove", "/api/v1/demand/*:UNAPPROVE-REMOVED");
-    expect(corrupted).not.toContain("/api/v1/demand/*:unapprove");
+  it('doc 91-⑤ · 死规则修正实证：`demand/*:unapprove` 单段通配+后缀匹配不到多段真实路径，已删除', () => {
+    // ① 删除正确：guardRules 源码不含死规则串
+    expect(rulesSourceText).not.toContain("'/api/v1/demand/*:unapprove'");
+    // ② matchPath 语义实证（单段 `*` 后带固定后缀匹配不到多段真实路径——死规则根因）
+    expect(matchPath('/api/v1/demand/*:unapprove', '/api/v1/demand/orders/lines/L1:unapprove')).toBe(false);
+    expect(matchPath('/api/v1/demand/*', '/api/v1/demand/orders/lines/L1:unapprove')).toBe(true);
+    // ③ 反审查：反审核走 :164 `demand/* POST` 首命中（matchRoleRule 用 find，更具体的排前面）
+    const hit = matchRoleRule(rules, 'POST', '/api/v1/demand/orders/lines/L1:unapprove');
+    expect(hit?.permission).toBe('write-demand');
   });
 
   it('item 6 · Q2 预查询 GET 命中 read（既有 /api/v1/demand/* → read 前缀规则覆盖新路由）', () => {

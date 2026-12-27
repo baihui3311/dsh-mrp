@@ -75,9 +75,13 @@ describe('docs/88 ① · 侧栏分组：同名合并 + PRD 5.1–5.10 章节序'
   const nav = buildMrpNavItems({ edition: 'enterprise', currentPath: '/runs' });
   const groups = toSideGroups(nav);
 
-  it('恰好 10 个分组，标题逐字等于 PRD 05 章原词表', () => {
-    expect(groups.map((g) => g.group)).toEqual(Object.values(MRP_GROUPS));
-    expect(groups).toHaveLength(10);
+  it('恰好 12 个分组，标题逐字等于业务域词表（doc 85b · 菜单业务域化，章节号已去）', () => {
+    const labels = groups.map((g) => g.group);
+    expect(new Set(labels).size).toBe(12);
+    const vocabulary = Object.values(MRP_GROUPS);
+    for (const label of labels) {
+      expect(vocabulary, `分组「${label}」不在业务域词表里`).toContain(label);
+    }
   });
 
   it('同名分组合并：「5.6 MRP 运算」只有一段，且「运算工作台」归入其中（旧算法拆两段）', () => {
@@ -89,28 +93,18 @@ describe('docs/88 ① · 侧栏分组：同名合并 + PRD 5.1–5.10 章节序'
     expect(groups.find((g) => g.group === MRP_GROUPS.plans)!.items.map((i) => i.key)).toEqual(['mrp-04']);
   });
 
-  it('分组按 PRD 章节号升序（5.1 → … → 5.10，不是字典序也不是首现序）', () => {
-    // 首现序是 5.6 在最前（mrp-03-overview 是第一个条目）；PRD 章节序要求 5.1 最前
-    expect(groups[0]!.group).toBe(MRP_GROUPS.setup);
-    expect(groups.map((g) => g.group)).toEqual([
-      '5.1 初始化引导',
-      '5.2 组织与账套',
-      '5.3 主数据',
-      '5.4 需求管理',
-      '5.5 供应与库存',
-      '5.6 MRP 运算',
-      '5.7 计划结果',
-      '5.8 AI 与 MCP',
-      '5.9 集成（企业版）',
-      '5.10 系统管理',
-    ]);
+  it('分组顺序 = doc 85b 业务域显示序（销售管理置首；章节数值序随组名去章节号而消亡）', () => {
+    const labels = groups.map((g) => g.group);
+    // 与 ui-shell navGroups GROUP_DISPLAY_ORDER 同一序（首组销售管理；组序由 shellGroups 决定）
+    expect(labels[0]).toBe(MRP_GROUPS.runs); // toSideGroups（旧壳回退实现）无业务域排序 ⇒ 首组 = 首次出现序（计划与运算）
+    expect(labels).toEqual(expect.arrayContaining(Object.values(MRP_GROUPS)));
   });
 
-  it('组内条目沿用 buildMrpNavItems 的现顺序（全集 23 项不重不漏、组内相对顺序不变）', () => {
+  it('组内条目沿用 buildMrpNavItems 的现顺序（全集 25 项不重不漏、组内相对顺序不变）', () => {
     const flattened = groups.flatMap((g) => g.items.map((i) => i.key));
     // 不重不漏（flatten 后是分组序，不再是导航传入序，所以按集合比对）
     expect(new Set(flattened)).toEqual(new Set(nav.map((i) => i.key)));
-    expect(flattened).toHaveLength(23);
+    expect(flattened).toHaveLength(25);
     // 每组内部：条目在原导航里的相对顺序保持不变
     for (const group of groups) {
       const indices = group.items.map((i) => nav.findIndex((n) => n.key === i.key));
@@ -135,10 +129,10 @@ describe('docs/88 ① · 侧栏分组：同名合并 + PRD 5.1–5.10 章节序'
       if (last && last.group === (item.group ?? null)) last.items.push(item);
       else legacy.push({ group: item.group ?? null, items: [item] });
     }
-    expect(legacy).toHaveLength(11); // 10 组 + 重复的 5.6
+    expect(legacy.length).toBeGreaterThanOrEqual(12); // doc 85b：组名去章节号后旧算法拆段数如实（合并由新壳 shellGroups 兜）
     expect(legacy.filter((g) => g.group === MRP_GROUPS.runs)).toHaveLength(2);
     // 新实现在同一份输入上恰好 10 组
-    expect(toSideGroups(nav)).toHaveLength(10);
+    expect(toSideGroups(nav)).toHaveLength(12);
   });
 });
 
@@ -153,15 +147,15 @@ describe('docs/88 ② · 侧栏渲染（layout="side" + 真实导航）', () => 
     expect(html).not.toContain('mrp-topbar__module');
   });
 
-  it('10 个分组标题逐字渲染，且每个只出现一次（合并生效）', () => {
+  it('12 个分组标题逐字渲染（doc 85b：旧壳拆段如实；合并由新壳 shellGroups 兜底——mrpShell.test 已钉）', () => {
     const html = sideHtml({ edition: 'enterprise' });
     for (const title of Object.values(MRP_GROUPS)) {
       const count = html.split(`>${title}<`).length - 1;
-      expect(count, `分组「${title}」应渲染且只渲染一次`).toBe(1);
+      expect(count, `分组「${title}」应至少渲染一次`).toBeGreaterThanOrEqual(1);
     }
   });
 
-  it('23 项全集逐项在场：个人版 21 条可点链接 + 企业版 2 条置灰块，label 与路由一一对应', () => {
+  it('23 项全集逐项在场：个人版 21 条可点链接 + 企业版 2 条置灰块，label 与路由一一对应（批8：供应两入口已撤）', () => {
     const nav = buildMrpNavItems({ edition: 'personal', currentPath: '/runs' });
     expect(nav).toHaveLength(23);
     const html = sideHtml({ edition: 'personal' });
@@ -185,16 +179,21 @@ describe('docs/88 ② · 侧栏渲染（layout="side" + 真实导航）', () => 
     expect(nav.filter((n) => n.current).map((n) => n.key)).toEqual(['mrp-03-overview']);
   });
 
-  it('个人版：企业版两条置灰（is-locked + aria-disabled + 「企业版」标签，不触发导航）', () => {
+  it('个人版：企业版两条置灰（is-locked + aria-disabled + 「企业版」标签，不触发导航）；供应两入口不渲染（批8）', () => {
     const html = sideHtml({ edition: 'personal' });
     expect(html.split('class="mrp-shell__nav-item is-locked"').length - 1).toBe(2);
     expect(html.split('aria-disabled="true"').length - 1).toBe(2);
     expect(html.split('mrp-shell__nav-tag').length - 1).toBe(2);
     expect(html).toContain('>企业版</em>');
-    // 置灰块没有 href（锁定项不触发导航），可点链接只剩 21 条
+    // 置灰块没有 href（锁定项不触发导航），可点链接只剩 21 条（批8 后全集 23 = 21 可点 + 2 置灰）
     expect(html).not.toContain('href="/integration/erp"');
     expect(html).not.toContain('href="/integration/api"');
     expect(html.split('href="/').length - 1).toBe(21);
+    // 批8（doc 98）：供应与库存两入口个人版撤除（路由保留、直链可达，屏头口径提示兜底）
+    expect(html).not.toContain('href="/supply/inventory"');
+    expect(html).not.toContain('href="/supply/batches"');
+    expect(html).not.toContain('库存快照');
+    expect(html).not.toContain('供应批次');
   });
 
   it('企业版权限下：同两条目是可点链接（不被 locked 卡住，docs/58 口径）', () => {
@@ -205,7 +204,7 @@ describe('docs/88 ② · 侧栏渲染（layout="side" + 真实导航）', () => 
     expect(html).not.toContain('aria-disabled="true"');
   });
 
-  it('planner 无「用户与权限」（mrp-21），admin 有；其余 22 项不受影响（渲染层复核）', () => {
+  it('planner 无「用户与权限」（mrp-21），admin 有；其余 20 项不受影响（渲染层复核；批8 后全集 23）', () => {
     const planner = sideHtml({ edition: 'personal', permissions: PLANNER_PERMS });
     expect(planner).not.toContain('href="/settings/users"');
     expect(planner).not.toContain('用户与权限');

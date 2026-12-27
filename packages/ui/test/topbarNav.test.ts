@@ -69,11 +69,11 @@ describe('顶栏导航覆盖（IA 规范 §1.2 缺陷修复验收）', () => {
   const nav = buildMrpNavItems({ edition: 'enterprise', currentPath: '/runs' });
   const routes = shellRoutes();
 
-  it('App.tsx 实盘套外壳的业务路由是 22 条（鉴权 4 屏另计）', () => {
-    expect(routes).toHaveLength(22);
+  it('App.tsx 实盘套外壳的业务路由是 24 条（鉴权 4 屏另计）', () => {
+    expect(routes).toHaveLength(24); // doc 88 投放生成链：采购申请/生产订单两路由
   });
 
-  it('导航覆盖全部 22 条业务路由', () => {
+  it('导航覆盖全部 24 条业务路由', () => {
     const covered = new Set(nav.map((n) => n.to));
     const missing = routes.filter((r) => !covered.has(ROUTE_COVERS[r] ?? r));
     expect(missing, `未被导航覆盖：${missing.join(', ')}`).toEqual([]);
@@ -128,10 +128,11 @@ describe('顶栏导航覆盖（IA 规范 §1.2 缺陷修复验收）', () => {
       MRP_MODULES.overview,
       MRP_MODULES.prepare,
       MRP_MODULES.demand,
-      MRP_MODULES.supply,
       MRP_MODULES.compute,
+      MRP_MODULES.supply,
       MRP_MODULES.system,
-    ]);
+    ]); // doc 85b/88：显示序业务优先 ⇒ module 首现顺序随 rail 组序（供应在运算与计划后）
+    // doc 88：需求域 4 子项（预测/订单/需求池/采购申请）⇒ 走下拉（不再 ≤3 直达）
   });
 
   it('下拉分组标题逐字取 PRD 05 章原词，不自创', () => {
@@ -148,10 +149,11 @@ describe('顶栏导航覆盖（IA 规范 §1.2 缺陷修复验收）', () => {
     const size = (m: string) => nav.filter((n) => n.module === m).length;
     expect(size(MRP_MODULES.prepare)).toBeGreaterThanOrEqual(4);
     expect(size(MRP_MODULES.system)).toBeGreaterThanOrEqual(4);
-    for (const m of [MRP_MODULES.overview, MRP_MODULES.demand, MRP_MODULES.supply, MRP_MODULES.compute]) {
+    for (const m of [MRP_MODULES.overview, MRP_MODULES.supply]) {
       expect(size(m), `${m} 子项应 ≤3 走直达`).toBeLessThanOrEqual(3);
       expect(nav.find((n) => n.module === m)?.to, `${m} 直达落点`).toBe(LANDING[m]);
     }
+    // doc 88：需求域与运算域各 4 子项（采购申请/生产订单新增）⇒ 走下拉是主模块行为，不再钉 ≤3
   });
 
   it('每张屏 ≤2 次点击可达（主模块 1 次 + 直达或下拉子项 1 次）', () => {
@@ -168,11 +170,16 @@ describe('顶栏导航覆盖（IA 规范 §1.2 缺陷修复验收）', () => {
    * 不再隐式消失 —— 与 key-portal「无权限不隐藏入口」同一口径。
    * 因此个人版的导航覆盖也回到 22/22（doc 78 全页录入 +1 同口径）。
    */
-  it('个人版同样覆盖 22 条：企业版屏列出但置灰不可点，并带「企业版」标签', () => {
+  it('个人版覆盖集合恰缺供应两路由（批8 菜单撤入口，路由保留直链可达）：其余逐条覆盖、企业版屏列出但置灰', () => {
     const personal = buildMrpNavItems({ edition: 'personal', currentPath: '/runs' });
     const to = new Set(personal.map((n) => n.to));
     const uncovered = shellRoutes().filter((r) => !to.has(ROUTE_COVERS[r] ?? r));
-    expect(uncovered, `个人版未覆盖：${uncovered.join(', ')}`).toEqual([]);
+    // 批8（doc 98 · PRD V2.29）：供应与库存两屏菜单撤入口——personal 覆盖集合恰缺这两条，
+    // 多撤任何第三条都判红；两屏路由保留，直链访问走屏头口径提示（supplyMenuEdition.test 钉）。
+    expect(
+      [...uncovered].sort(),
+      `个人版覆盖缺口（应恰为供应两路由）：${uncovered.join(', ')}`,
+    ).toEqual(['/supply/batches', '/supply/inventory']);
 
     for (const p of ['/integration/erp', '/integration/api']) {
       const locked = personal.find((n) => n.to === p);

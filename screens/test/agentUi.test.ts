@@ -1173,9 +1173,9 @@ describe('doc 68 · 组合渲染：MrpShell + 助手页同屏（rail/顶栏与�
     expect(html).toContain('时区 Asia/Shanghai');
     // doc 71：缺省收起档下，「AI 助手」以分组图标按钮在场，当前项由分组激活态表达
     //（条目级 aria-current="page" 的唯一性在展开档 / flyout 由 railNarrow ④ 钉）
-    expect(html).toContain('data-group-label="5.8 AI 与 MCP"');
+    expect(html).toContain('data-group-label="AI 与 MCP"');
     expect(html).toMatch(/railGroupBtnActive/);
-    expect(html).toContain('aria-label="5.8 AI 与 MCP · 当前：AI 助手"');
+    expect(html).toContain('aria-label="AI 与 MCP · 当前：AI 助手"');
     // 页内容在场
     expect(html).toContain('data-testid="agent-page"');
     expect(html).toContain('data-testid="agent-chips"');

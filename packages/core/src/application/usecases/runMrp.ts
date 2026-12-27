@@ -11,7 +11,8 @@ import { offsetDemand } from '../../domain/demand/offset';
 /* doc 53 · O7b：占用登记的规则本体只有一份（与 A-8 视图回退摊分共用同一模块） */
 import { buildRunDemandWrites, makeIndependentDemandDocs } from './demandWrites';
 import { pruneSnapshotRetention } from './snapshotRetention';
-import { explodeBom } from '../../domain/engine/explode';
+import { explodeBom, type InventoryPosition } from '../../domain/engine/explode';
+import { redactInternalError } from '../../domain/errors/redact';
 import { backwardSchedule, type WorkingCalendar } from '../../domain/engine/backwardSchedule';
 import { applyBomOffsets } from '../../domain/engine/bomOffset';
 import { computePeriodLots, normalizePeriodLotBasis, type PeriodLotResult } from '../../domain/engine/periodLotSizing';
@@ -110,6 +111,15 @@ export interface RunMrpDeps {
    * **没给就不清理**：删数据必须先有可查的 NDJSON 归档，无痕删除比不清理更坏。
    */
   readonly snapshotArchiveFileFor?: (orgId: string, snapshotNo: string) => string;
+  /**
+   * doc 90 · 毛需求制分支（用户裁决「个人版=纯毛需求，不关联进销存」）：`true` =
+   * 运算跳过**供应侧全部输入**（库存快照取数/供应批次/在途读数），BOM 直接展开后
+   * 毛需求即净需求（净需求 = 企业版能力；库存/在途改走接口拉取——**本批只留缝不实现**，
+   * 缝位 = 本开关 + `requirementsSourcingNote` 警告行）。缺省 `false` = 企业版净需求路径逐值不变。
+   */
+  readonly grossRequirementsOnly?: boolean | Promise<boolean>;
+  /** doc 90 · 毛需求制分支：跳过供应侧后写进阶段留痕/警告的口径句（装配层给，避免用例层拼文案） */
+  readonly requirementsSourcingNote?: string;
 }
 
 export interface RunMrpInput {
@@ -239,13 +249,26 @@ export async function runMrp(deps: RunMrpDeps, input: RunMrpInput): Promise<RunT
      *     改造前这一项只看物料/订单/预测，**吃示例库存的一轮可能不被标为示例**）；
      *  ② 阶段留痕写明「库存来源是示例快照」+ 告警句，让"示例库盖过真实库存"不可能静默发生。
      */
-    const inventorySource = selectInventorySourceSnapshot(
-      await deps.snapshotRepo.listInventorySnapshotSources(input.orgId),
-    );
-    const inventorySourceSnapshotNo = inventorySource?.snapshotNo ?? snapshotNo;
-    const inventorySourceIsSample = inventorySource?.sampleOnly === true;
-    const inventory = await deps.supplyRepo.listInventory(input.orgId, inventorySourceSnapshotNo);
-    const supplyBatches = await deps.supplyRepo.listSupplyBatches(input.orgId, snapshotNo);
+    /*
+     * doc 90 · 毛需求制分支：`grossRequirementsOnly === true`（个人版）⇒ 跳过供应侧取数
+     * （不选快照、不读供应批次/在途/占用），`inventory = []` ⇒ 净需求恒等于毛需求
+     * （netRequirement 内核不变——供零即毛）。缝位注释：净需求的库存/在途改走
+     * 「接口拉取客户现有系统」时，只改这一段取数实现，内核零改动（挂账 V2.29+）。
+     */
+    const grossOnly = (await deps.grossRequirementsOnly) === true;
+    const inventorySource = grossOnly
+      ? null
+      : selectInventorySourceSnapshot(
+          await deps.snapshotRepo.listInventorySnapshotSources(input.orgId),
+        );
+    const inventorySourceSnapshotNo = grossOnly ? snapshotNo : (inventorySource?.snapshotNo ?? snapshotNo);
+    const inventorySourceIsSample = grossOnly ? false : (inventorySource?.sampleOnly === true);
+    const inventory: Map<string, InventoryPosition> = grossOnly
+      ? new Map()
+      : await deps.supplyRepo.listInventory(input.orgId, inventorySourceSnapshotNo);
+    const supplyBatches: Awaited<ReturnType<typeof deps.supplyRepo.listSupplyBatches>> = grossOnly
+      ? []
+      : await deps.supplyRepo.listSupplyBatches(input.orgId, snapshotNo);
     const exceptions = await deps.calendarRepo.listExceptions(params.calendarId);
     // docs/25 · 第 2 项（item 9）：组织级周工作模式落库后，把本次运算所用日历的
     // `defaultWorkingDays`（7 日逐日）真正送进倒排；旧数据 / 缺省回落周一至周五（既有结果不变）。
@@ -902,10 +925,10 @@ export async function runMrp(deps: RunMrpDeps, input: RunMrpInput): Promise<RunT
 
     return task;
   } catch (error) {
-    // 任一阶段失败则整次运算标记失败并保留错误信息
+    // doc 91-② / 82-①：落库前过脱敏闸（原文只进 stderr；固定文本进可回读字段）
     task.stage = 'failed';
     task.progress = 0;
-    task.errorMessage = error instanceof Error ? error.message : String(error);
+    task.errorMessage = redactInternalError(`run:${input.orgId}`, error);
     task.endedAt = deps.clock.now().toISOString();
     await deps.runRepo.update(task);
     throw error;

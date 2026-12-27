@@ -26,9 +26,9 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const MRP_ROOT = resolve(import.meta.dirname, '../../..'); // 仓根（packages/server/test 上三级；20-src/staging 同深度）
+const MRP_ROOT = resolve(import.meta.dirname, '../../..');
 
-type Line = 'mrp'; // doc 86 · 子集：rolling 扫描面剔除
+type Line = 'mrp'; // doc 86/91-② · 子集：rolling 扫描面剔除
 export type Verdict = 'redacted' | 'fixed' | 'param' | 'leak';
 
 interface ScanTarget {
@@ -37,9 +37,11 @@ interface ScanTarget {
 }
 
 const SCAN_TARGETS: readonly ScanTarget[] = [
-  // doc 86 · 开源子集：扫描面改 staging 相对根（rolling 不在子集，剔）；20-src 前缀消失
+  // doc 86/91-② · staging 子集相对根（rolling 不在子集剔；core 纳入扫描面）
   { line: 'mrp', root: 'packages/server/src' },
   { line: 'mrp', root: 'apps/personal/server' },
+  { line: 'mrp', root: 'packages/core/src/application' },
+  { line: 'mrp', root: 'packages/core/src/domain/errors' },
 ];
 
 function listSources(root: string): string[] {
@@ -290,7 +292,7 @@ function collectHits(): Hit[] {
   const hits: Hit[] = [];
   for (const target of SCAN_TARGETS) {
     for (const abs of listSources(target.root)) {
-      const rel = abs.slice(MRP_ROOT.length + 1); // doc 86 · staging 基准
+      const rel = abs.slice(MRP_ROOT.length + 1);
       const masked = maskComments(readFileSync(abs, 'utf8'));
       const lineOf = (idx: number): number => masked.slice(0, idx).split('\n').length;
       for (const site of [
@@ -351,6 +353,18 @@ describe('doc 61 · 脱敏覆盖面机检（响应体 + 可回读字段）', () 
   const hits = collectHits();
   const needsCover = hits.filter((h) => h.verdict === 'leak' || h.verdict === 'param');
 
+  it('⑥（doc 91-② / 82-①）runMrp/replayRun errorMessage 落库出口过脱敏闸（源码机检）', () => {
+    for (const f of [
+      'packages/core/src/application/usecases/runMrp.ts',
+      'packages/core/src/application/usecases/replayRun.ts',
+    ]) {
+      const src = readFileSync(resolve(MRP_ROOT, f), 'utf8');
+      const masked = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+      expect(masked, `${f} errorMessage 落库前必须过 redactInternalError`).toContain('redactInternalError(');
+      expect(masked, `${f} 不得直写 error.message 进 errorMessage`).not.toMatch(/errorMessage = error instanceof Error \? error\.message/);
+    }
+  });
+
   it('① 扫描面非空且两线关键文件都在面内（防「路径写错导致恒绿」）', () => {
     const mrp = hits.filter((h) => h.line === 'mrp').length;
         expect(hits.length, `扫描面过小，疑似目录/正则失配：mrp=${String(mrp)}`).toBeGreaterThan(120);
@@ -362,6 +376,9 @@ describe('doc 61 · 脱敏覆盖面机检（响应体 + 可回读字段）', () 
       'packages/server/src/agent/approvalExecutor.ts',
       'packages/server/src/agent/orchestrator.ts',
       'apps/personal/server/heartbeat.ts',
+      // doc 91-② / 82-①：packages/core 纳入扫描面（runMrp/replayRun errorMessage 出口）
+      'packages/core/src/application/usecases/runMrp.ts',
+      'packages/core/src/application/usecases/replayRun.ts',
     ]) {
       expect(hits.some((h) => h.file === must), `扫描面缺 ${must}`).toBe(true);
     }
@@ -385,7 +402,8 @@ describe('doc 61 · 脱敏覆盖面机检（响应体 + 可回读字段）', () 
 
   it('④ 每条「落库即可回读」通道都有脱敏站点兜底（撤掉闸门调用即红）', () => {
     const minGates: Record<string, number> = {
-      'packages/server/src/http/router.ts': 5, // 三条出口分支 + 兜底 + 闸门自身实现
+      'packages/server/src/http/router.ts': 2, // doc 91-② 脱敏判据下沉 core：本地仅 1 处兜底调用 + 转发
+      'packages/core/src/domain/errors/redact.ts': 3, // 判据唯一份：redactUnexpectedErrorMessage + redactInternalError 闸门实现
       'packages/server/src/routes/mcp.ts': 5, // 四处 mcp_call_log.error_message + 抛给响应体的那一处
       'packages/server/src/routes/licensing.ts': 4, // 门户不可达文案 + runLocalStep + 许可状态两处落库字段
       'apps/personal/server/heartbeat.ts': 5, // license_state_event.reason_message / revoke_reason / 三类失败落库
@@ -408,7 +426,7 @@ describe('doc 61 · 脱敏覆盖面机检（响应体 + 可回读字段）', () 
       const n = hits.filter((h) => h.file === file && h.verdict === 'redacted').length;
       expect(n, `${file} 判为受闸的 message 站点数 ${String(n)} < ${String(min)}`).toBeGreaterThanOrEqual(min);
     }
-    expect(hits.filter((h) => h.verdict === 'redacted').length).toBeGreaterThan(15); // doc 86 · 子集扫描面换挡（20→15）
+    expect(hits.filter((h) => h.verdict === 'redacted').length).toBeGreaterThan(15); // doc 86 · 子集扫描面换挡（剔 rolling 后如实降）;
   });
 
   it('⑤ 反向探针：新增泄漏路径必判红，过了闸门的同形对照必判绿', () => {

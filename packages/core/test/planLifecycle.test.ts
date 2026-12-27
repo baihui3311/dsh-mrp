@@ -598,7 +598,7 @@ describe('A-6 · 三条下推关系与 ERP 出向', () => {
     expect(out.warnings.join(' ')).toContain('没有下推关系');
   });
 
-  it('拆分合计超过建议量 → VALIDATION_FAILED，一条都不落（不截断、不静默少下推）', async () => {
+  it('拆分合计超过建议量 → CONFLICT（doc 91-① 数量冲突统一 409），一条都不落（不截断、不静默少下推）', async () => {
     const h = createHarness([planRow({ status: 'confirmed', planType: 'purchase', suggestedQty: 100 })]);
     const err = await expectError(
       executePlanAction(h.deps, {
@@ -611,7 +611,7 @@ describe('A-6 · 三条下推关系与 ERP 出向', () => {
           { qty: 80, basis: '超拆' },
         ],
       }),
-      'VALIDATION_FAILED',
+      'CONFLICT',
     );
     expect(err.message).toContain('超过建议量');
     expect(h.store.planOrders[0]!.status).toBe('confirmed');

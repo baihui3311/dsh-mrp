@@ -188,8 +188,44 @@ describe('doc 77 · D-6 反审核支线（路由级，mock deps）', () => {
     // 联动：offset 只吃 approved 行 ⇒ 反审核即移出（offset.ts 过滤断言）
     const offsetSrc = readFileSync(resolve(REPO, 'packages/core/src/domain/demand/offset.ts'), 'utf8');
     expect(offsetSrc).toContain("line.status === 'approved'");
-    // guardRules：反审核权限规则在位
+    // doc 91-⑤：`demand/*:unapprove` 死规则已删（单段通配+后缀匹配不到多段真实路径——
+    // 首命中 `demand/* POST` 同为 write-demand，反审核语义不受影响）；实证见 roleGuardCoverage
     const guard = readFileSync(resolve(REPO, 'apps/personal/server/guardRules.ts'), 'utf8');
-    expect(guard).toContain("'/api/v1/demand/*:unapprove'");
+    expect(guard).not.toContain("'/api/v1/demand/*:unapprove'");
+    expect(guard).toContain("'/api/v1/demand/*', method: 'POST'");
+  });
+});
+
+describe('doc 88 · UX 快赢批：:close 关单专用 + PATCH 拒 closed + 编号自动生成', () => {
+  it('⑧ 源码机检：:close 路由/仅 approved 可关/PATCH 拒 closed 引导 :close/编号生成器在位', () => {
+    const src = readFileSync(resolve(import.meta.dirname, '../src/routes/businessWrites.ts'), 'utf8');
+    expect(src).toContain("router.post('/api/v1/demand/orders/lines/{lineId}:close'");
+    expect(src).toContain("仅「已审核」可关闭");
+    expect(src).toContain('订单关闭请使用专用动作');
+    expect(src).toContain('XSDD${day}-'); // 编号前缀+日期
+    expect(src).toContain("body['orderNo'] = `${prefix}${String(maxSeq + 1).padStart(4, '0')}`");
+    // guardRules：:close 走 write-demand
+    const guard = readFileSync(resolve(import.meta.dirname, '../../../apps/personal/server/guardRules.ts'), 'utf8');
+    expect(guard).toContain("'/api/v1/demand/*:close'");
+  });
+
+  it('⑨ 行为：PATCH 把 approved 改成 closed → 400 引导 :close；draft → closed 同拦；POST 不带 orderNo 自动生成当日流水', async () => {
+    const deps = fakeDeps(fakeMaterial());
+    const approved: SalesOrderLine = {
+      lineId: 'SOL-CLOSE-1', orgId: ORG, orderNo: 'XSDD20261227-0001', lineNo: 1, materialId: 'MAT-1',
+      qty: 10, deliveryDate: '2026-12-30', customerId: 'CUS-1', status: 'approved', offsetQty: 0,
+      remainingQty: 10, isSample: false,
+    };
+    await expect(
+      parseOrderLine(deps, makeCtx({ status: 'closed' }), 'SOL-CLOSE-1', approved),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED', details: { field: 'status' } });
+    const draft: SalesOrderLine = { ...approved, status: 'draft' };
+    await expect(
+      parseOrderLine(deps, makeCtx({ status: 'closed' }), 'SOL-CLOSE-1', draft),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    // 自动编号：body 无 orderNo ⇒ parseOrderLine 仍按必填拒绝（生成发生在 POST handler）——
+    // 生成器逻辑在 handler 内（编号前缀/流水推导已由 ⑧ 源码机检钉住），这里钉住契约：显式给号照常通过
+    const line = await parseOrderLine(deps, makeCtx({ ...BASE_BODY }), 'SOL-GEN', null);
+    expect(line.orderNo).toBe('SO-1');
   });
 });

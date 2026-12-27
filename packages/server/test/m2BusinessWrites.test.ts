@@ -997,6 +997,7 @@ const WRITE_ROUTES: readonly { method: string; path: string }[] = [
   { method: 'PUT', path: '/api/v1/demand/orders/lines/ZZ1' },
   { method: 'PATCH', path: '/api/v1/demand/orders/lines/ZZ1' },
   { method: 'POST', path: '/api/v1/demand/orders/lines/ZZ1:unapprove' },
+  { method: 'POST', path: '/api/v1/demand/orders/lines/ZZ1:close' },
   { method: 'DELETE', path: '/api/v1/demand/orders/lines/ZZ1' },
   { method: 'POST', path: '/api/v1/supply/inventory-snapshots' }, // doc 54 · O8a：库存快照创建口（无改 / 删口）
   { method: 'POST', path: '/api/v1/supply/batches' },
@@ -1010,7 +1011,7 @@ describe('A-15 · 路由装配（可达性 + 只读闸 + 组织范围）', () =>
   registerBusinessWrites(router, makeDeps(store));
 
   it('34 条写路由全部可达，且带参路由的参数段能解出来', () => {
-    expect(WRITE_ROUTES).toHaveLength(36); // doc 76：+销售订单 PATCH；doc 77：+:unapprove 反审核（同 write() 同审计）
+    expect(WRITE_ROUTES).toHaveLength(37); // doc 76：+PATCH；doc 77：+:unapprove；doc 88：+:close 关单专用（同 write() 同审计）
     for (const route of WRITE_ROUTES) {
       expect(router.match(route.method, route.path), `${route.method} ${route.path} 未注册`).not.toBeNull();
     }

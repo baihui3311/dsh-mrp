@@ -1,4 +1,6 @@
-# 架构（AI MRP · DeepSeek Harness 插件，个人版）
+# 架构（AI MRP · DeepSeek Harness 插件，标准版）
+
+> 档位注记：许可技术标识仍为 `personal`（显示层自 V2.29 起称「标准版」）；标准版按纯毛需求口径运算（`grossRequirementsOnly` 内核分支，不读供应侧），净需求为企业版能力。
 
 一句话：**浏览器里的 React 业务屏** ＋ **本机 Node HTTP 服务** ＋ **本地 SQLite**，
 领域逻辑集中在纯函数层，所有写路径经统一接入层（守卫、审计、许可门禁）。

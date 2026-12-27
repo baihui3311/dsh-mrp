@@ -85,6 +85,7 @@ describe('docs/89 C-5 · 企业版门禁字段（跨线同一口径）', () => {
   });
 
   // doc 86 · 开源子集：滚动线跨线门禁对照用例剔除（rolling 不在 staging）
+
   it('⑥ 反向探针：把 MRP builder 的 `enterpriseOnly` 抹掉 → 断言判红（门禁失效）', () => {
     const builderSrc = readFileSync(join(REPO, 'screens/src/mrp/MRP05AppShell.tsx'), 'utf8');
     const corrupted = builderSrc.replace('enterpriseOnly,\n        locked: enterpriseOnly,', 'locked: enterpriseOnly,');

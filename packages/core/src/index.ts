@@ -84,3 +84,4 @@ export * from './application/ports/licensing';
 export * from './application/guards/licensing';
 export * from './domain/platform/roles';
 export * from './domain/platform/timezone';
+export * from './domain/errors/redact';

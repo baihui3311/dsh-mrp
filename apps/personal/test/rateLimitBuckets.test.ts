@@ -245,7 +245,7 @@ describe('机检与反向探针：三处装配不得再用单一匿名常量桶'
     return !block.includes('rateBucketOf(') || /'anonymous'/.test(block);
   }
 
-  it('正向：装配都调 rateBucketOf(operator, path)', () => {
+  it('正向：三处都调 rateBucketOf(operator, path)', () => {
     for (const file of files) {
       const code = stripComments(readFileSync(file, 'utf8'));
       expect(hasSingleAnonymousBucket(code), file).toBe(false);
@@ -266,7 +266,7 @@ describe('机检与反向探针：三处装配不得再用单一匿名常量桶'
     }
   });
 
-  it('装配不读 X-Forwarded-For（IP 维度不在这里开新口子）', () => {
+  it('这三个服务不读 X-Forwarded-For（IP 维度不在这里开新口子）', () => {
     for (const file of files) {
       expect(stripComments(readFileSync(file, 'utf8'))).not.toMatch(/x-forwarded-for/i);
     }

@@ -51,6 +51,7 @@ describe('docs/89 C-1 · MRP 侧会话过期（与 key-portal 同口径）', () 
   it('① 默认 TTL = 8 小时，且与 key-portal 的 sessionTtlMs 取值一致（机检）', () => {
     expect(DEFAULT_SESSION_TTL_MS).toBe(8 * 60 * 60 * 1000);
     // key-portal 侧：sessionTtlMs: options.sessionTtlMs ?? 8 * 60 * 60 * 1000
+    // doc 86 · 开源子集：key-portal 对照断言剔除（不在 staging）
     // 两端都用「可配置 + 同一缺省值」
     expect(ACCOUNT_STORE_SRC).toContain('DEFAULT_SESSION_TTL_MS');
     expect(ACCOUNT_STORE_SRC).toContain('options.sessionTtlMs ?? DEFAULT_SESSION_TTL_MS');

@@ -69,12 +69,15 @@ import {
 } from '../../domain/plan/discharge';
 import type {
   AuditRepo,
+  DischargeDocRepo,
   DischargeRepo,
   ErpOutboundQueueRecord,
   ErpOutboundRepo,
   IdGenerator,
   PlanDischargeRecord,
   PlanOrderRecord,
+  ProductionOrderRecord,
+  PurchaseRequisitionRecord,
   PlanRepo,
   RunRepo,
   UnitOfWork,
@@ -101,6 +104,11 @@ export interface PlanLifecycleDeps {
   readonly runRepo?: RunRepo;
   /** A-6 下推落库；缺省时投放只流转状态并显式告警 */
   readonly dischargeRepo?: DischargeRepo;
+  /**
+   * doc 88 · 投放生成链（个人版单据化）：两新表仓储。未注入时投放**只写 plan_discharge**
+   * （企业版回写语义不变），`warnings` 如实写明「未单据化」；个人版装配必须注入。
+   */
+  readonly docRepo?: DischargeDocRepo;
   /** A-6 ERP 出向回写队列；缺省时同上 */
   readonly erpOutboundRepo?: ErpOutboundRepo;
 }
@@ -229,6 +237,8 @@ export async function executePlanAction(
 
   let revision: PlanOrderRecord | null = null;
   let change: PlanOrderChangeRecord | null = null;
+  /** doc 88 · 投放生成链的单据行（release 时填充；审计 afterExtra 与事务落库共用） */
+  let releasedDocuments: readonly (PurchaseRequisitionRecord | ProductionOrderRecord)[] = [];
   if (input.action === 'change') {
     const prepared = prepareRevision(deps, order, input, reason, at);
     revision = prepared.revision;
@@ -238,7 +248,8 @@ export async function executePlanAction(
   let dischargeRows: readonly PlanDischargeRecord[] = [];
   let outboundRows: readonly ErpOutboundQueueRecord[] = [];
   if (input.action === 'release') {
-    const planned = planRelease(deps, order, input.operator, at, warnings, input.splits);
+    const planned = await planRelease(deps, order, input.operator, at, warnings, input.splits);
+    releasedDocuments = planned.documents;
     dischargeRows = planned.discharges;
     outboundRows = planned.outbound;
   }
@@ -254,6 +265,23 @@ export async function executePlanAction(
 
     if (dischargeRows.length > 0) {
       await requireDischargeRepo(deps, '下推').append(dischargeRows);
+    }
+    /*
+     * doc 88 · 投放生成链：单据行与下推行**同事务**落库（一对一挂链；
+     * plan_discharge.req_id/mo_id 反向快链由仓储 updateDocLinks 写——单事务内完成）。
+     */
+    if (releasedDocuments.length > 0 && deps.docRepo !== undefined) {
+      const links: { dischargeId: string; reqId?: string; moId?: string }[] = [];
+      for (const doc of releasedDocuments) {
+        if ('reqNo' in doc) {
+          deps.docRepo.requisitions.append(doc as PurchaseRequisitionRecord);
+          links.push({ dischargeId: doc.dischargeId, reqId: doc.reqId });
+        } else {
+          deps.docRepo.productionOrders.append(doc as ProductionOrderRecord);
+          links.push({ dischargeId: doc.dischargeId, moId: doc.moId });
+        }
+      }
+      deps.docRepo.linkDischarges(links);
     }
     for (const row of outboundRows) {
       await requireErpOutboundRepo(deps, 'ERP 出向').enqueue(row);
@@ -279,6 +307,13 @@ export async function executePlanAction(
           ...(change === null ? {} : { change }),
           ...(dischargeRows.length === 0 ? {} : { dischargeCount: dischargeRows.length }),
           ...(outboundRows.length === 0 ? {} : { erpOutboundCount: outboundRows.length }),
+          ...(releasedDocuments.length === 0
+            ? {}
+            : {
+                docsCreated: releasedDocuments.map((d) =>
+                  'reqNo' in d ? { type: 'purchase-requisition', id: d.reqId, no: d.reqNo } : { type: 'production-order', id: d.moId, no: d.moNo },
+                ),
+              }),
         },
         occurredAt: at,
       });
@@ -304,6 +339,13 @@ export async function executePlanAction(
           ...(change === null ? {} : { change }),
           ...(dischargeRows.length === 0 ? {} : { dischargeCount: dischargeRows.length }),
           ...(outboundRows.length === 0 ? {} : { erpOutboundCount: outboundRows.length }),
+          ...(releasedDocuments.length === 0
+            ? {}
+            : {
+                docsCreated: releasedDocuments.map((d) =>
+                  'reqNo' in d ? { type: 'purchase-requisition', id: d.reqId, no: d.reqNo } : { type: 'production-order', id: d.moId, no: d.moNo },
+                ),
+              }),
         },
       });
     }
@@ -481,17 +523,23 @@ async function writeRevision(
  * 出向两行（3.6）：计划订单 + 请购建议。**不含采购订单**（验收③硬口径）。
  * 本轮只产生 `pending` 队列行：真实外呼属 M4 适配器，不得假装「已回写 ERP」。
  */
-function planRelease(
+async function planRelease(
   deps: PlanLifecycleDeps,
   order: PlanOrderRecord,
   operator: string,
   at: string,
   warnings: string[],
   splits: readonly DischargeSplit[] | undefined,
-): { readonly discharges: readonly PlanDischargeRecord[]; readonly outbound: readonly ErpOutboundQueueRecord[] } {
+): Promise<{
+  readonly discharges: readonly PlanDischargeRecord[];
+  readonly outbound: readonly ErpOutboundQueueRecord[];
+  /** doc 88 · 单据行（个人版单据化；未注入 docRepo 时为空） */
+  readonly documents: readonly (PurchaseRequisitionRecord | ProductionOrderRecord)[];
+}> {
   const dischargeType = planDischargeType(order.planType);
   const discharges: PlanDischargeRecord[] = [];
   const outbound: ErpOutboundQueueRecord[] = [];
+  const documents: (PurchaseRequisitionRecord | ProductionOrderRecord)[] = [];
 
   if (dischargeType === null) {
     warnings.push(
@@ -538,6 +586,77 @@ function planRelease(
         outbound.push(outboundRow(deps, order, 'purchase-requisition', row.dischargeId, row.qty, 'ERP请购建议', operator, at));
       }
     }
+
+    /*
+     * doc 88 · 投放生成链单据化（个人版）：purchase → 采购申请 / self-made → 生产订单，
+     * 与下推行**一对一**（uq discharge_id）；编号 = CGSQ / MO + YYYYMMDD + 当日流水
+     * （max+1 推导，存量手工单号不含前缀不参与；批1 全局编号机制的新前缀复用）。
+     * `docRepo` 未注入（企业版装配）⇒ 不生成单据，warnings 如实写明（企业版回写语义不变）。
+     */
+    if (deps.docRepo !== undefined) {
+      const day = at.slice(0, 10).replace(/-/g, '');
+      if (dischargeType === 'purchase-requisition') {
+        const existing = await deps.docRepo.requisitions.listByOrg(order.orgId);
+        const prefix = `CGSQ${day}-`;
+        let maxSeq = 0;
+        for (const r of existing) {
+          if (!r.reqNo.startsWith(prefix)) continue;
+          const tail = Number.parseInt(r.reqNo.slice(prefix.length), 10);
+          if (Number.isInteger(tail) && tail > maxSeq) maxSeq = tail;
+        }
+        for (const row of discharges) {
+          maxSeq += 1;
+          documents.push({
+            reqId: deps.ids.next('REQ'),
+            orgId: order.orgId,
+            reqNo: `${prefix}${String(maxSeq).padStart(4, '0')}`,
+            dischargeId: row.dischargeId,
+            supplierId: row.supplierId,
+            materialId: row.materialId,
+            qty: row.qty,
+            unit: '',
+            demandDate: row.demandDate,
+            sourcePlanId: order.planId,
+            status: 'open',
+            confirmedQty: null,
+            createdBy: operator,
+            createdAt: at,
+            note: null,
+          });
+        }
+      } else if (dischargeType === 'production-plan') {
+        const existing = await deps.docRepo.productionOrders.listByOrg(order.orgId);
+        const prefix = `MO${day}-`;
+        let maxSeq = 0;
+        for (const r of existing) {
+          if (!r.moNo.startsWith(prefix)) continue;
+          const tail = Number.parseInt(r.moNo.slice(prefix.length), 10);
+          if (Number.isInteger(tail) && tail > maxSeq) maxSeq = tail;
+        }
+        for (const row of discharges) {
+          maxSeq += 1;
+          documents.push({
+            moId: deps.ids.next('MO'),
+            orgId: order.orgId,
+            moNo: `${prefix}${String(maxSeq).padStart(4, '0')}`,
+            dischargeId: row.dischargeId,
+            materialId: row.materialId,
+            qty: row.qty,
+            unit: '',
+            demandDate: row.demandDate,
+            sourcePlanId: order.planId,
+            status: 'open',
+            completedQty: null,
+            createdBy: operator,
+            createdAt: at,
+            note: null,
+          });
+        }
+      }
+      // subcontract：维持「只生成下推行」既有裁决（doc 88 §1），不单据化
+    } else {
+      warnings.push('未注入单据仓储：下推照写（企业版回写语义），**未生成采购申请 / 生产订单单据**（doc 88）。');
+    }
   }
 
   // 6.2 第五条：计划订单（已投放）→ ERP 计划订单，**一对一**，回写数量等于投放数量
@@ -551,7 +670,7 @@ function planRelease(
     );
   }
 
-  return { discharges, outbound };
+  return { discharges, outbound, documents };
 }
 
 function outboundRow(

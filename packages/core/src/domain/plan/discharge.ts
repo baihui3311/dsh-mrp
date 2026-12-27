@@ -118,9 +118,11 @@ export function buildDischargeRows(input: {
 
   const total = input.splits.reduce((sum, s) => sum + s.qty, 0);
   if (total > input.plan.suggestedQty) {
+    // doc 91-①：合计超建议量是「数量冲突」——统一 409 冲突口径（与 :close 等状态类动作一致；
+    // 原 400 语义留 VALIDATION_FAILED 给「拆分为空 / 数量非正」这类入参形状错误）
     throw new DomainError(
-      'VALIDATION_FAILED',
-      `下推合计 ${total} 超过建议量 ${input.plan.suggestedQty}（PRD 6.2 数量控制：合计不超过建议量）。`,
+      'CONFLICT',
+      `下推合计 ${total} 超过建议量 ${input.plan.suggestedQty}（PRD 6.2 数量控制：合计不超过建议量；重复投放请走状态机拦截）。`,
       { planId: input.plan.planId, total, suggestedQty: input.plan.suggestedQty },
     );
   }

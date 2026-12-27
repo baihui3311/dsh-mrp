@@ -38,6 +38,9 @@ import {
   materialOptions,
   orderLinePath,
   outcomeToError,
+  approveOrderLine,
+  closeOrderLine,
+  downloadCsv,
   stopOrderLine,
   submitOrderLine,
   type ApiRequester,
@@ -90,6 +93,14 @@ interface OrdersViewProps {
   readonly onOpenCreate: () => void;
   readonly onOpenEdit: (row: OrderLineRow) => void;
   readonly onOpenStop: (row: OrderLineRow) => void;
+  /** doc 88 · UX 快赢批：CSV 导出（当前过滤结果） */
+  readonly onExportCsv?: () => void;
+  /** doc 88 · UX 快赢批：批量关闭（仅已审核行，宿主端逐行 :close + 审计）——确认弹窗由容器负责 */
+  readonly onBulkClose?: (rows: readonly OrderLineRow[]) => void;
+  /** doc 88 · UX 快赢批：批量审核（仅草稿行，PUT status=approved）——确认弹窗由容器负责 */
+  readonly onBulkApprove?: (rows: readonly OrderLineRow[]) => void;
+  readonly selected?: readonly OrderLineRow[];
+  readonly onSelectedChange?: (rows: OrderLineRow[]) => void;
 }
 
 export function MRP11SalesOrdersView({
@@ -101,6 +112,11 @@ export function MRP11SalesOrdersView({
   onOpenCreate,
   onOpenEdit,
   onOpenStop,
+  onExportCsv,
+  onBulkClose,
+  onBulkApprove,
+  selected = [],
+  onSelectedChange,
 }: OrdersViewProps) {
   const columns: DataColumn[] = [
     { key: 'orderNo', label: '订单号', type: 'title' },
@@ -127,6 +143,17 @@ export function MRP11SalesOrdersView({
             ) : null
           }
         />
+        {writable && onExportCsv !== undefined ? (
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
+            <Button variant="secondary" onClick={() => onExportCsv()}>导出 CSV</Button>
+            {onBulkClose !== undefined && selected.length > 0 ? (
+              <Button variant="secondary" onClick={() => onBulkClose(selected)}>批量关闭（{String(selected.length)} 行已审核）</Button>
+            ) : null}
+            {onBulkApprove !== undefined && selected.length > 0 ? (
+              <Button variant="secondary" onClick={() => onBulkApprove(selected)}>批量审核（{String(selected.length)} 行草稿）</Button>
+            ) : null}
+          </div>
+        ) : null}
         <CardContent>
           {notice ? (
             <Badge tone="success" role="status">
@@ -154,6 +181,16 @@ export function MRP11SalesOrdersView({
                     <RowActions
                       actions={[
                         { key: 'edit', label: '编辑', onClick: () => onOpenEdit(o) },
+                        {
+                          key: 'pick',
+                          label: selected.some((r) => r.lineId === o.lineId) ? '移出批量' : '选入批量',
+                          onClick: () => {
+                            const picked = selected.some((r) => r.lineId === o.lineId)
+                              ? selected.filter((r) => r.lineId !== o.lineId)
+                              : [...selected, o];
+                            onSelectedChange?.(picked);
+                          },
+                        },
                         { key: 'stop', label: '停用', onClick: () => onOpenStop(o) },
                       ]}
                     />
@@ -288,6 +325,10 @@ export function MRP11SalesOrders({ permissions, readOnly: readOnlyProp, request,
   const customers = partnersRes.data?.customers.items ?? [];
 
   const [editor, setEditor] = useState<{ mode: 'create' | 'edit'; row: OrderLineRow | null } | null>(null);
+  // doc 88 · UX 快赢批：多选与批量确认（关闭/审核均为写操作，统一 AlertDialog 二次确认）
+  const [selected, setSelected] = useState<OrderLineRow[]>([]);
+  const [bulkTarget, setBulkTarget] = useState<{ kind: 'close' | 'approve'; rows: OrderLineRow[] } | null>(null);
+  const [bulkError, setBulkError] = useState<string | null>(null);
   const [values, setValues] = useState<OrderLineFormValues>(EMPTY_ORDER_LINE_FORM);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<ApiError | null>(null);
@@ -355,6 +396,38 @@ export function MRP11SalesOrders({ permissions, readOnly: readOnlyProp, request,
     setStopTarget(null);
   }
 
+  async function runBulk(kind: 'close' | 'approve', rows: OrderLineRow[]): Promise<void> {
+    setBulkError(null);
+    let done = 0;
+    const failures: string[] = [];
+    for (const row of rows) {
+      try {
+        if (kind === 'close') await closeOrderLine(requester, row.lineId, res.reload);
+        else await approveOrderLine(requester, row.lineId, res.reload);
+        done += 1;
+      } catch (error) {
+        failures.push(`${row.orderNo} 第 ${String(row.lineNo)} 行：${error instanceof Error ? error.message : '失败'}`);
+      }
+    }
+    setBulkTarget(null);
+    setSelected([]);
+    if (failures.length > 0) {
+      const message = `批量完成 ${String(done)} 行、失败 ${String(failures.length)} 行：${failures.slice(0, 3).join('；')}${failures.length > 3 ? '…' : ''}`;
+      setBulkError(message);
+      return;
+    }
+    setNotice(`批量${kind === 'close' ? '关闭' : '审核'}完成：${String(done)} 行。`);
+  }
+
+  function exportCsv(): void {
+    const items = res.data?.items ?? [];
+    const rows = items.map((o) => [
+      o.orderNo, String(o.lineNo), materialLabel(o.materialId, materials), o.qty, o.remainingQty, o.deliveryDate,
+      ORDER_STATUS_LABEL[o.status] ?? o.status,
+    ]);
+    downloadCsv('销售订单.csv', [['订单号', '行号', '物料', '订单数量', '剩余量', '请求交付日期', '状态'], ...rows]);
+  }
+
   return (
     <>
       <MRP11SalesOrdersView
@@ -366,6 +439,11 @@ export function MRP11SalesOrders({ permissions, readOnly: readOnlyProp, request,
         onNavigate={(to) => navigate(to)}
         onOpenCreate={openCreate}
         onOpenEdit={openEdit}
+        onExportCsv={() => exportCsv()}
+        onBulkClose={(rows) => setBulkTarget({ kind: 'close', rows: [...rows] })}
+        onBulkApprove={(rows) => setBulkTarget({ kind: 'approve', rows: [...rows] })}
+        selected={selected}
+        onSelectedChange={setSelected}
         onOpenStop={(row) => {
           setStopError(null);
           setStopTarget(row);
@@ -400,6 +478,17 @@ export function MRP11SalesOrders({ permissions, readOnly: readOnlyProp, request,
         }}
         onConfirm={confirmStop}
       />
+        {bulkTarget !== null ? (
+          <StopConfirmDialog
+            open
+            title={bulkTarget.kind === 'close' ? '批量关闭已审核订单行' : '批量审核草稿订单行'}
+            description={`确认${bulkTarget.kind === 'close' ? '关闭' : '审核'}选中的 ${String(bulkTarget.rows.length)} 行？关闭后该行退出运算；审核后该行进入运算。逐行写审计留痕。${bulkError ? ` 上次失败：${bulkError}` : ''}`}
+            confirmLabel={bulkTarget.kind === 'close' ? '确认关闭' : '确认审核'}
+            onConfirm={() => void runBulk(bulkTarget.kind, bulkTarget.rows)}
+            onCancel={() => setBulkTarget(null)}
+            error={null}
+          />
+        ) : null}
     </>
   );
 }

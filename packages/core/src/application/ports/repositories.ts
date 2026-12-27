@@ -604,6 +604,75 @@ export interface PlanDischargeRecord {
   createdAt: string;
 }
 
+/** doc 88 · 投放生成链单据四态（唯一一份在领域层；四态无回退边） */
+export type DischargeDocStatus = 'open' | 'confirmed' | 'closed' | 'cancelled';
+
+/** doc 88 §2.2 采购申请（个人版最小单据：一对一挂下推行） */
+export interface PurchaseRequisitionRecord {
+  reqId: string;
+  orgId: string;
+  /** 单据编号（CGSQ+YYYYMMDD+流水；组织内唯一） */
+  reqNo: string;
+  /** 一对一来源下推行 */
+  dischargeId: string;
+  supplierId: string | null;
+  materialId: string;
+  qty: number;
+  unit: string;
+  demandDate: string;
+  /** 冗余计划订单标识（列表免 join） */
+  sourcePlanId: string;
+  status: DischargeDocStatus;
+  confirmedQty: number | null;
+  createdBy: string;
+  createdAt: string;
+  note: string | null;
+}
+
+/** doc 88 §2.3 生产订单（同构；completedQty 为 P2 完工回写预留） */
+export interface ProductionOrderRecord {
+  moId: string;
+  orgId: string;
+  moNo: string;
+  dischargeId: string;
+  materialId: string;
+  qty: number;
+  unit: string;
+  demandDate: string;
+  sourcePlanId: string;
+  status: DischargeDocStatus;
+  completedQty: number | null;
+  createdBy: string;
+  createdAt: string;
+  note: string | null;
+}
+
+/** 单据写通道的合法流转（四态无回退边；closed/cancelled 为终态） */
+export type DischargeDocAction = 'confirm' | 'close' | 'cancel';
+
+/** doc 88 · 两张投放生成单据的仓储端口（listByOrg 供列表屏与编号推导；status 过滤供筛选） */
+export interface DischargeDocRepo {
+  /**
+   * doc 88 · 投放生成链的反向快链：投放事务内把新单据 id 回写到
+   * `plan_discharge.req_id / mo_id`（与下推行同事务；单事务失败整体回滚）。
+   */
+  linkDischarges(links: readonly { dischargeId: string; reqId?: string; moId?: string }[]): void;
+  readonly requisitions: {
+    append(row: PurchaseRequisitionRecord): void;
+    listByOrg(orgId: string, filter?: { status?: DischargeDocStatus }): PurchaseRequisitionRecord[];
+    findById(reqId: string, orgId: string): PurchaseRequisitionRecord | undefined;
+    updateStatus(reqId: string, orgId: string, status: DischargeDocStatus, confirmedQty?: number | null): number;
+    /** doc 91-①：cancel 原因落库（note 列承载用户输入，审计同时留痕） */
+    updateNote(reqId: string, orgId: string, note: string): number;
+  };
+  readonly productionOrders: {
+    append(row: ProductionOrderRecord): void;
+    listByOrg(orgId: string, filter?: { status?: DischargeDocStatus }): ProductionOrderRecord[];
+    findById(moId: string, orgId: string): ProductionOrderRecord | undefined;
+    updateStatus(moId: string, orgId: string, status: DischargeDocStatus): number;
+  };
+}
+
 export interface DischargeRepo {
   append(rows: readonly PlanDischargeRecord[]): Promise<void>;
   listByPlan(planId: string): Promise<PlanDischargeRecord[]>;

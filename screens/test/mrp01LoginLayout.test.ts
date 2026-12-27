@@ -310,7 +310,7 @@ describe('docs/108 · ④ overrides.css：.auth-login 整屏深色 + .klogin 填
   it('item 37 样式块零硬编码 hex；不污染 key-portal 的 .kp-login 作用域', () => {
     expect(ITEM37_CSS).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(ITEM37_CSS).not.toContain('.kp-login');
-  // doc 86 · 开源子集：KPT 登录页对照断言剔除（key-portal/web 不在 staging）
+    // doc 86 · 开源子集：KPT 登录页对照断言剔除（key-portal/web 不在 staging）
   });
 
   it('矮视口（≤780px 高）收紧 klogin 纵向留白，防止 1280×720 叠加底栏后溢出', () => {

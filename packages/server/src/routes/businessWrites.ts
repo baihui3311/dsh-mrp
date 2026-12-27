@@ -1009,6 +1009,23 @@ export function registerBusinessWrites(router: Router, deps: BusinessWriteDeps):
       ctx,
       { objectType: 'sales-order-line', objectId: (line: SalesOrderLine) => line.lineId },
       async () => {
+        const body = readBody(ctx);
+        // doc 88 · UX 快赢批：单据编号规则——创建不带订单号时自动生成 `XSDD+YYYYMMDD-NNNN`
+        // （当日同前缀最大流水 +1；存量手工单号不含该前缀 ⇒ 不参与 max 推导，天然兼容）；
+        // 用户仍可显式给号（给了就用，唯一性由生成器保证）。
+        const hasNo = typeof body['orderNo'] === 'string' && (body['orderNo'] as string).trim() !== '';
+        if (!hasNo) {
+          const day = deps.clock.now().toISOString().slice(0, 10).replace(/-/g, '');
+          const prefix = `XSDD${day}-`;
+          const all = await deps.demandRepo.listOrders(ctx.orgId);
+          let maxSeq = 0;
+          for (const line of all) {
+            if (!line.orderNo.startsWith(prefix)) continue;
+            const tail = Number.parseInt(line.orderNo.slice(prefix.length), 10);
+            if (Number.isInteger(tail) && tail > maxSeq) maxSeq = tail;
+          }
+          body['orderNo'] = `${prefix}${String(maxSeq + 1).padStart(4, '0')}`;
+        }
         const line = await parseOrderLine(deps, ctx, deps.ids.next('SOL'), null);
         await deps.demandRepo.saveOrderLine(line);
         return line;
@@ -1072,6 +1089,39 @@ export function registerBusinessWrites(router: Router, deps: BusinessWriteDeps):
    * doc 76：PATCH 与 PUT 同 handler —— 校验助手对未提供的字段一律「回落既有值」
    * （parseOrderLine 的 `existing` 回落链），因此 PATCH 天然是「缺省回落原值」的部分更新。
    */
+  /*
+   * doc 88 · UX 快赢批：`:close` 关单专用动作（closed 是**唯一**从 approved 直接转出的状态边；
+   * 仅 approved 可关；write() 同事务审计 before/after；非 approved 报 409 引导走反审核或保持）。
+   */
+  router.post('/api/v1/demand/orders/lines/{lineId}:close', (ctx) => {
+    const lineId = ctx.params.lineId!;
+    let before: SalesOrderLine | null = null;
+    return write(
+      ctx,
+      {
+        objectType: 'sales-order-line',
+        objectId: `${lineId}:close`,
+        beforeValue: () => before,
+        afterValue: (result) => ({ lineId: result.lineId, status: result.status, closedFrom: 'approved' }),
+      },
+      async () => {
+        const existing = await deps.demandRepo.findOrderLine(ctx.orgId, lineId);
+        if (!existing) throw new DomainError('NOT_FOUND', `销售订单行 ${lineId} 不存在或不属于当前组织。`, { lineId });
+        if (existing.status !== 'approved') {
+          throw new DomainError(
+            'CONFLICT',
+            `销售订单行 ${lineId} 当前状态 ${existing.status}：仅「已审核」可关闭（草稿请直接停用；已关闭行不可重复关闭）。`,
+            { lineId, status: existing.status },
+          );
+        }
+        before = existing;
+        const next: SalesOrderLine = { ...existing, status: 'closed' };
+        await deps.demandRepo.saveOrderLine(next);
+        return next;
+      },
+    );
+  });
+
   router.add('PATCH', '/api/v1/demand/orders/lines/{lineId}', (ctx) => {
     const lineId = ctx.params.lineId!;
     let before: SalesOrderLine | null = null;
@@ -1606,9 +1656,21 @@ export async function parseOrderLine(
     deliveryDate:
       readDate(body, 'deliveryDate', '请求交付日期', existing === null) ?? existing?.deliveryDate ?? '',
     customerId,
-    status: readEnum(body, 'status', '订单状态', ORDER_STATUS, {
-      fallback: existing?.status ?? 'draft',
-    }) as SalesOrderLine['status'],
+    status: (() => {
+      const next = readEnum(body, 'status', '订单状态', ORDER_STATUS, {
+        fallback: existing?.status ?? 'draft',
+      }) as SalesOrderLine['status'];
+      // doc 88 · UX 快赢批：closed 是**专用动作**（POST :close，仅 approved 可关、写审计）——
+      // PUT/PATCH 不再接受「改写为 closed」，返回引导；草稿/已审核互改不受影响。
+      if (existing !== null && existing.status !== 'closed' && next === 'closed') {
+        throw new DomainError(
+          'VALIDATION_FAILED',
+          '订单关闭请使用专用动作：POST /api/v1/demand/orders/lines/{lineId}:close（仅已审核行可关，写审计留痕）。',
+          { field: 'status' },
+        );
+      }
+      return next;
+    })(),
     offsetQty: existing?.offsetQty ?? 0,
     remainingQty: qty - (existing?.offsetQty ?? 0),
     isSample: false,

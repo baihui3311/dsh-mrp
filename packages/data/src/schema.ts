@@ -20,6 +20,7 @@ import { LICENSE_INDEXES } from './migrations/0005_init_license';
 import { erpAdapterConfig } from './migrations/0010_erp_adapter_config';
 import { openApiToken } from './migrations/0011_open_api_tokens';
 import { erpOutboundRecord, planDischarge } from './migrations/0013_plan_lifecycle_and_discharge';
+import { productionOrder, purchaseRequisition } from './migrations/0027_discharge_document_generation';
 import { aiSuggestion, aiSuggestionEvidence, mcpCallLog } from './migrations/0015_ai_suggestions_and_mcp_log';
 import { agentSession, agentMessage, agentToolCall, agentApproval } from './migrations/0018_agent_runtime';
 import { planAllocationSource } from './migrations/0025_plan_allocation_source';
@@ -38,6 +39,8 @@ export const BUSINESS_TABLES: readonly TableDef[] = [
   erpAdapterConfig,
   openApiToken,
   planDischarge,
+  purchaseRequisition,
+  productionOrder,
   erpOutboundRecord,
   aiSuggestion,
   aiSuggestionEvidence,

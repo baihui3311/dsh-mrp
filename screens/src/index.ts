@@ -80,6 +80,8 @@ export { MRP11OrderEntry, ORDER_ENTRY_PATH, orderUnapprovePath } from './mrp/MRP
 
 export { MRP12DemandPool } from './mrp/MRP12DemandPool';
 export { MRP13Inventory } from './mrp/MRP13Inventory';
+export { MRP15bRequisitions } from './mrp/MRP15bRequisitions';
+export { MRP16ProductionOrders } from './mrp/MRP16ProductionOrders';
 export { MRP14SupplyBatch } from './mrp/MRP14SupplyBatch';
 export { MRP15AISuggestions } from './mrp/MRP15AISuggestions';
 export { MRP16Mcp } from './mrp/MRP16Mcp';

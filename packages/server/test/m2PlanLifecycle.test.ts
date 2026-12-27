@@ -303,7 +303,7 @@ describe('A-6 · 投放生成下游单据与 ERP 待回写记录', () => {
     for (const row of h.store.outbound) expect(row.erpObject).not.toContain('采购订单');
   });
 
-  it('投放接受一对多拆分；合计超建议量 → VALIDATION_FAILED，一条都不落', async () => {
+  it('投放接受一对多拆分；合计超建议量 → CONFLICT（doc 91-① 数量冲突统一 409），一条都不落', async () => {
     const h = createHarness([planRow({ status: 'confirmed', planType: 'purchase', suggestedQty: 100 })]);
     const err = await expectError(
       h.call('POST', '/api/v1/plans/PLN-1:release', {
@@ -312,7 +312,7 @@ describe('A-6 · 投放生成下游单据与 ERP 待回写记录', () => {
           { qty: 80, basis: '超拆' },
         ],
       }),
-      'VALIDATION_FAILED',
+      'CONFLICT',
     );
     expect(err.message).toContain('超过建议量');
     expect(h.store.discharges).toHaveLength(0);

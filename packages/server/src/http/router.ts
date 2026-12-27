@@ -295,65 +295,22 @@ export function errorBody(code: string, message: string, details?: unknown): Err
  * 因为领域代码里那些诚实的中文异常（如「许可档案读取失败」）本来就该让用户看见。
  * 指纹集按两版驱动（SQLite / MSSQL）+ 本仓数据层守卫的实际文案取，宁窄勿宽但不漏已实测的形状。
  */
-const DRIVER_ERROR_SIGNATURES: readonly RegExp[] = [
-  /\bUNIQUE constraint failed\b/i,
-  /\bFOREIGN KEY constraint failed\b/i,
-  /\bNOT NULL constraint failed\b/i,
-  /\bCHECK constraint failed\b/i,
-  /\bno such (table|column|index|view|trigger)\b/i,
-  /\bhas no column named\b/i,
-  /\bSqlite(Error|Exception)\b/i,
-  /\bSQLITE_[A-Z_]+\b/,
-  // node:sqlite 的错误码串（`ERR_SQLITE_ERROR` / `ERR_SQLITE_CONSTRAINT_*`）与 MSSQL 状态码族
-  /\bERR_SQLITE[A-Z_]*\b/,
-  /\bER_DUP_ENTRY\b|\bSQLSTATE\[|state 23\d\d\d\b/i,
-  /\bnear "[^"]*": syntax error\b/i,
-  /\bSQLException\b|\bMicrosoft\.Data\.SqlClient\b/,
-  /\bViolation of (UNIQUE KEY|PRIMARY KEY|FOREIGN KEY|CHECK|UNIQUE INDEX)/i,
-  /\bCannot insert duplicate key\b/i,
-  /\bi\/o error\b/i,
-  /\bdatabase is (locked|busy)\b/i,
-];
-
-/** 命中底层指纹时的对外文本（不含表名 / 列名 / 约束名；原文只走下面 `logInternalError` 的进程标准错误，不进响应体） */
-export const REDACTED_INTERNAL_MESSAGE = '服务内部错误（数据层冲突或驱动异常），响应体不回传原始底层文本，请按错误码排查装配与迁移。';
-
-/** 该文本是否属于「不许外传」的底层错误指纹（导出给测试与屏侧复用，判据只有一份） */
-export function isDriverErrorMessage(message: string): boolean {
-  return DRIVER_ERROR_SIGNATURES.some((pattern) => pattern.test(message));
-}
-
-/** 兜底分支用：底层指纹 → 固定文本；其余（领域代码自己抛的诚实中文）原样保留 */
-export function redactUnexpectedErrorMessage(message: string): string {
-  return isDriverErrorMessage(message) ? REDACTED_INTERNAL_MESSAGE : message;
-}
-
-/**
- * 「被脱敏掉的原始文本去哪了」的唯一答案（doc 61 · 必须修①）：
- * 命中底层指纹的原文**只写服务进程标准错误**，绝不进响应体、也绝不进任何可回读字段
- * （如 `mcp_call_log.error_message` 会被 `GET /api/v1/mcp/logs` 原样读回 —— 落库就等于泄露）。
- * 本仓没有集中式日志组件，进程标准错误就是运维能看到的那一处；
- * 因此**新增可回读字段时，写库前必须先过 `redactUnexpectedErrorMessage`**（机检 `redactionCoverage.test.ts` 守这条）。
+/*
+ * doc 91-② / 82-①：脱敏判据**下沉 core**（`@mrp/core` domain/errors/redact）——
+ * runMrp / replayRun 的 catch 落库出口也要过同一道闸（该路径不经路由层 catch）。
+ * 本文件只做同名导出转发（API 兼容：既有 `isDriverErrorMessage` 等消费点不受影响）。
  */
-export function logInternalError(scope: string, error: unknown): void {
-  const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
-  try {
-    process.stderr.write(`[mrp:internal] ${scope} ${detail}\n`);
-  } catch {
-    // 诊断通道本身失败不能改变业务结果（也不能因此把原文塞回响应体）
-  }
-}
+export {
+  REDACTED_INTERNAL_MESSAGE,
+  isDriverErrorMessage,
+  redactUnexpectedErrorMessage,
+  logInternalError,
+} from '@mrp/core';
+import { redactInternalError as redactInternalErrorFromCore } from '@mrp/core';
 
-/**
- * 一处式处理：**先脱敏、命中就把原文写进程标准错误**。
- * 返回的文本可以安全地进响应体或可回读字段。
- */
-export function redactInternalError(scope: string, error: unknown): string {
-  const raw = error instanceof Error ? error.message : String(error);
-  const safe = redactUnexpectedErrorMessage(raw);
-  if (safe !== raw) logInternalError(scope, error);
-  return safe;
-}
+/** 兼容名：转发 core 的用例层脱敏出口（原文进 stderr、固定文本返回） */
+export const redactInternalError = redactInternalErrorFromCore;
+
 
 /**
  * 从错误 `details` 里取「还要等多久」的秒数。
@@ -663,7 +620,7 @@ export function createServer(router: Router, options: RouterOptions) {
         res,
         500,
         'INTERNAL',
-        redactUnexpectedErrorMessage(error instanceof Error ? error.message : '服务内部错误。'),
+        redactInternalErrorFromCore('http:INTERNAL', error instanceof Error ? error : new Error('服务内部错误。')),
       );
     }
   });

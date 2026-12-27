@@ -10,7 +10,7 @@
  * 界面层（excelImportModel）的键派生与携带见 `screens/test/excelImportExportUi.test.ts`。
  */
 import { describe, expect, it } from 'vitest';
-import { createApiClient } from '../src/client';
+import { createApiClient, setSessionToken } from '../src/client';
 
 interface CapturedInit {
   readonly url: string;
@@ -43,6 +43,20 @@ describe('doc 81 · O9 必须修 #1：RequestOptions.headers 透传', () => {
     expect(headers['content-type']).toBe('application/json');
     // x-session 未登录时无令牌不带；headers 透传不得凭空造出或吃掉其它默认键
     expect(Object.keys(headers).sort()).toEqual(['content-type', 'x-idempotency-key']);
+  });
+
+  it('①b 可证伪：调用方传 `x-session` 冲突头 ⇒ 最终发出的仍是会话令牌（鉴权头结构性不可覆盖）', async () => {
+    const { client, captures } = captureClient();
+    setSessionToken('REAL-SESSION-TOKEN'); // 登录态在场 ⇒ 覆盖企图必然显形
+    try {
+      await client.request('/api/v1/x', { method: 'POST', body: {}, headers: { 'x-session': 'FAKE-SESSION', 'content-type': 'text/plain' } });
+    } finally {
+      // 清令牌（测试间隔离）
+      setSessionToken(null as never);
+    }
+    const headers = captures[0]!.init.headers as Record<string, string>;
+    expect(headers['x-session'], '会话令牌不可被调用方覆盖（82-③ 修复验收）').not.toBe('FAKE-SESSION');
+    expect(headers['content-type']).toBe('application/json'); // content-type 同样不被覆盖
   });
 
   it('② 默认两键不动：不带 headers 时与旧契约一致（content-type / x-session，无多余键）', async () => {

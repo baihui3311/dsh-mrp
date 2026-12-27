@@ -578,13 +578,16 @@ describe('doc 54 · O8a 库存快照写通道（真实 HTTP + 真实 SQLite）',
     // 现状三件事都在（少任何一件，④ 的断言就会红）
     expect(code).toContain('listInventorySnapshotSources(input.orgId)');
     expect(code).toContain('selectInventorySourceSnapshot(');
+    // doc 90 · 毛需求分支：取数行被 grossOnly 三元包裹（个人版跳过供应侧）——
+    // 企业版路径（grossOnly=false）仍走同一条 listInventory；机检钉「调用仍指向来源快照号」
     expect(code).toContain('deps.supplyRepo.listInventory(input.orgId, inventorySourceSnapshotNo)');
+    expect(code).toContain('const grossOnly = (await deps.grossRequirementsOnly) === true;');
     expect(code).toContain('appendInventoryLines(frozenInventoryLines)');
 
     // 撤掉「按来源快照取数」（退回本轮号）⇒ 空图回归：对照 ④ 里 on_hand 合计 > 0 必红
     const blind = code.replace(
-      'const inventory = await deps.supplyRepo.listInventory(input.orgId, inventorySourceSnapshotNo);',
-      'const inventory = await deps.supplyRepo.listInventory(input.orgId, snapshotNo);',
+      'await deps.supplyRepo.listInventory(input.orgId, inventorySourceSnapshotNo)',
+      'await deps.supplyRepo.listInventory(input.orgId, snapshotNo)',
     );
     expect(blind).not.toBe(code);
     expect(blind).not.toContain('listInventory(input.orgId, inventorySourceSnapshotNo)');

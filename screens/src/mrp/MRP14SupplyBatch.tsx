@@ -30,6 +30,7 @@ import {
   EMPTY_SUPPLY_BATCH_FORM,
   MASTER_MATERIALS_PATH,
   PERM_WRITE_SUPPLY,
+  SUPPLY_EDITION_NOTE,
   SUPPLY_BATCHES_PATH,
   SUPPLY_TYPES,
   SUPPLY_TYPE_LABEL,
@@ -74,6 +75,11 @@ export interface MRP14SupplyBatchProps {
   readonly readOnly?: boolean;
   readonly request?: ApiRequester;
   readonly timeZone?: string | null;
+  /**
+   * 批8（doc 98）：许可版本档位。`personal` ⇒ 屏头口径提示（菜单已撤入口、直链可达的兜底说明，
+   * 文案 `SUPPLY_EDITION_NOTE` 与 PRD V2.29 同源）；企业版 / 未取到不渲染。
+   */
+  readonly edition?: 'personal' | 'enterprise' | null;
 }
 
 interface SupplyBatchViewProps {
@@ -86,6 +92,8 @@ interface SupplyBatchViewProps {
   readonly onOpenCreate: () => void;
   readonly onOpenEdit: (row: SupplyBatchRow) => void;
   readonly onOpenStop: (row: SupplyBatchRow) => void;
+  /** 批8（doc 98）：personal 直链兜底口径提示；空 = 不渲染（企业版 / 档位未知） */
+  readonly editionNote?: string | null;
 }
 
 export function MRP14SupplyBatchView({
@@ -98,6 +106,7 @@ export function MRP14SupplyBatchView({
   onOpenCreate,
   onOpenEdit,
   onOpenStop,
+  editionNote = null,
 }: SupplyBatchViewProps) {
   const batchColumns: DataColumn[] = [
     { key: 'batchNo', label: '供应批次号', type: 'title' },
@@ -116,6 +125,11 @@ export function MRP14SupplyBatchView({
   return (
     <div className="mrp-page">
       <PageHeader title="供应批次" subtitle="展开到批次级；在途与在制必填预计到货日与来源单号。" />
+      {editionNote ? (
+        <div className="mrp-edition-note" data-edition-note="personal" role="note">
+          {editionNote}
+        </div>
+      ) : null}
       {notice ? (
         <Badge tone="success" role="status">
           {notice}
@@ -285,7 +299,13 @@ export function SupplyBatchFormDialog({
   );
 }
 
-export function MRP14SupplyBatch({ permissions, readOnly: readOnlyProp, request, timeZone }: MRP14SupplyBatchProps = {}) {
+export function MRP14SupplyBatch({
+  permissions,
+  readOnly: readOnlyProp,
+  request,
+  timeZone,
+  edition,
+}: MRP14SupplyBatchProps = {}) {
   const readOnlyFromContext = useLicenseReadOnly();
   const readOnly = readOnlyProp ?? readOnlyFromContext;
   const requester: ApiRequester = request ?? client;
@@ -376,6 +396,7 @@ export function MRP14SupplyBatch({ permissions, readOnly: readOnlyProp, request,
         notice={notice}
         onOpenCreate={openCreate}
         onOpenEdit={openEdit}
+        editionNote={edition === 'personal' ? SUPPLY_EDITION_NOTE : null}
         onOpenStop={(row) => {
           setStopError(null);
           setStopTarget(row);
