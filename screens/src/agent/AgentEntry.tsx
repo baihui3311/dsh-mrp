@@ -82,17 +82,12 @@ export function AgentEntryView({
 }: AgentEntryViewProps) {
   const sendBlocked = busy || !canAsk;
   return (
-    <section className="mrp-agent-entry" aria-label="新会话" data-testid="agent-entry">
-      <div className="mrp-agent-entry-inner">
-        <div className="mrp-agent-hero" data-testid="agent-hero">
-          <span className="mrp-agent-hero-badge" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M4 5h16M4 12h10M4 19h7" />
-            </svg>
-          </span>
-          <h1 className="mrp-agent-title">BHMRP 计划助手</h1>
-          <p className="mrp-agent-greeting">你好{userName?.trim() ? `，${userName.trim()}` : ''}</p>
-        </div>
+    <section className="ui-as-start" aria-label="新会话" data-testid="agent-entry">
+      <div className="ui-as-start__column" data-testid="agent-hero">
+        <p className="ui-ov-brand">BHMRP 计划助手</p>
+        <h1 className="ui-as-start__title">
+          你好{userName?.trim() ? `，${userName.trim()}` : ''}——今天想先弄清楚哪件事？
+        </h1>
 
         {notice ? (
           <div
@@ -109,9 +104,9 @@ export function AgentEntryView({
           </div>
         ) : null}
 
-        <div className="mrp-agent-entry-composer">
+        <div className="ui-as-start__composer">
           <AgentComposer
-            placeholder={placeholder ?? "问计划、缺料、交期"}
+            placeholder={placeholder ?? '问计划、缺料、交期'}
             onSend={(message) => onSend(message)}
             onAttach={onAttach}
             busy={busy}
@@ -134,27 +129,27 @@ export function AgentEntryView({
          * 快捷 chips（S02 同款一行胶囊）：四条都是**完整问句**，点击写入 composer 而非直接发送；
          * 「直接发送」的老通道 onSendSuggestion 仍保留（会话内建议走它），两条语义在 DOM 上可分辨。
          */}
-        <section className="mrp-agent-chips" aria-label="快捷提问" data-testid="agent-chips">
+        <div className="ui-as-chips" aria-label="快捷提问" data-testid="agent-chips">
           {AGENT_SUGGESTIONS.map((suggestion) => (
             <button
               key={suggestion.id}
               type="button"
-              className={`mrp-agent-chip-btn mrp-agent-chip-btn--${suggestion.tone}`}
+              className={`ui-as-chip ui-as-chip--${suggestion.tone}`}
               data-testid={`agent-chip-${suggestion.id}`}
               data-sends="false"
               disabled={sendBlocked || onPickChip === undefined}
               onClick={() => onPickChip?.(suggestion)}
               title={`${suggestion.description}（点击填入输入框，可改后再发送）`}
             >
-              <svg className="mrp-agent-chip-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 {CHIP_ICONS[suggestion.tone] ?? <circle cx="12" cy="12" r="9" />}
               </svg>
-              {suggestion.title}
+              <span>{suggestion.title}</span>
             </button>
           ))}
-        </section>
+        </div>
 
-        {/* 批19（doc 111）：概览卡片网格回首屏（推翻批13 次级面板决策）——S02 标杆形态 */}
+        {/* 批19/20（doc 111/112）：概览卡片网格回首屏（ui-ov 权威形态） */}
         {overview}
       </div>
     </section>

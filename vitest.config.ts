@@ -30,10 +30,7 @@ export default defineConfig({
       // S02 统一壳骨架包（第 1 批迁移）：壳的分组聚合 / 门禁 / 搜索池 / 静态渲染要有被测目录
       'packages/ui-shell/test/**/*.test.ts',
       'apps/personal/test/**/*.test.ts',
-      // docs/50：企业版此前没有纳入 include（等于企业版专属用例一次都没跑过）
-      'apps/enterprise/test/**/*.test.ts',
-      'apps/key-portal/test/**/*.test.ts',
-      'apps/key-portal/web/test/**/*.test.ts',
+      // doc 86 · 开源子集：企业版与 key-portal 不在 staging（含其测试目录），include 不列空 glob
       // docs/60：预览装配的 edition 派生要有被测目录（此前 include 里没有 apps/preview）
       'apps/preview/test/**/*.test.ts',
       // docs/68：screens 的码→文案映射测试此前没有被测目录（include 缺失 = 永不执行的假绿灯）

@@ -605,8 +605,8 @@ describe('AgentEntryView SSR：新会话入口（Composer / 4 建议 / 上下文
   it('批13 三件套：问候（含用户名）、干净输入框（短 placeholder）、4 个能力 chips 直排；零说明零卡片', () => {
     const html = renderToStaticMarkup(createElement(AgentEntryView, baseProps));
     // ① 问候（用户名来自现有会话状态 displayName；未登录泛问候）
-    expect(html).toContain('你好，陈计划');
-    expect(html).not.toContain('今天想先弄清楚哪件事？');
+    // 批20（doc 112）：ui-as-start 权威标题——问候与「今天想先弄清楚哪件事」合并为单标题
+    expect(html).toContain('你好，陈计划——今天想先弄清楚哪件事？');
     // ② 输入框：短 placeholder（批13），affectUI Composer 保留
     expect(html).toContain('data-testid="agent-composer"');
     expect(html).toContain('ui-chat-composer');
@@ -626,8 +626,8 @@ describe('AgentEntryView SSR：新会话入口（Composer / 4 建议 / 上下文
     expect(html).toContain('某个物料为什么缺料？');
     expect(html).toContain('重新运算并告诉我变了什么');
     expect(html).toContain('导出缺料清单');
-    // doc 68：四条建议改成**快捷 chips**（一行胶囊），且**只预填不发送**
-    expect((html.match(/class="mrp-agent-chip-btn/g) ?? []).length).toBe(4);
+    // doc 68/批20：四条建议改成 KevinUI chips（ui-as-chip 权威形态），且**只预填不发送**
+    expect((html.match(/class="ui-as-chip ui-as-chip--/g) ?? []).length).toBe(4);
     expect((html.match(/data-sends="false"/g) ?? []).length).toBe(4);
     expect(html).toContain('data-testid="agent-chips"');
     expect(html).toContain('（点击填入输入框，可改后再发送）');
@@ -661,7 +661,7 @@ describe('AgentEntryView SSR：新会话入口（Composer / 4 建议 / 上下文
     expect(html).toContain('本机服务尚未启动');
     expect(html).toContain('重试');
     expect((html.match(/data-testid="agent-assistant-notice"/g) ?? []).length).toBe(1);
-    expect((html.match(/<button[^>]*class="mrp-agent-chip-btn[^"]*"[^>]*disabled/g) ?? []).length).toBe(4);
+    expect((html.match(/<button[^>]*class="ui-as-chip[^"]*"[^>]*disabled/g) ?? []).length).toBe(4);
     expect(html).not.toMatch(FORBIDDEN_HTML_RE);
   });
 });
