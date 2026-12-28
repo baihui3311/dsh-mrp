@@ -29,6 +29,8 @@ export interface AgentOverviewCardsProps {
   readonly currentSessionId: string | null;
   readonly onOpenSession: (sessionId: string) => void;
   readonly onNavigate: (to: string) => void;
+  /** 批19（doc 111）：上下文状态条并入概览（账套 · 运算 · 问题数一行；S02 无独立状态条） */
+  readonly contextLine?: string | null;
 }
 
 /** 亮度阶（0–5）：按当日占窗口峰值的比例分档，峰值为 0 时全 0 档（渲染层取 min(档,4) 对齐 KevinUI data-level 1–4 色阶） */
@@ -58,6 +60,7 @@ export function AgentOverviewCards({
   month,
   currentSessionId,
   onOpenSession,
+  contextLine = null,
 }: AgentOverviewCardsProps) {
   const weeks = chunkWeeks(activity.days);
 
@@ -143,6 +146,9 @@ export function AgentOverviewCards({
               <span className="ui-ov-usage__num">{String(month.monthCount)}</span>
               <span className="ui-ov-usage__total">{month.monthLabel}</span>
             </div>
+            {contextLine ? (
+              <p className="ui-ov-small ui-ov-context" data-testid="agent-context-bar">{contextLine}</p>
+            ) : null}
             <p className="ui-ov-foot">
               <span>完成 {String(month.completed)}</span>
               <span>{month.failed > 0 ? `失败 ${String(month.failed)}` : month.running > 0 ? `进行中 ${String(month.running)}` : '本月'}</span>

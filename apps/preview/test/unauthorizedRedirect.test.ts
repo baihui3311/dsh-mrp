@@ -53,6 +53,7 @@ function response(status: number, body: unknown): Response {
     ok: status >= 200 && status < 300,
     status,
     statusText: status === 401 ? 'Unauthorized' : 'OK',
+    headers: new Headers(), // 批16/19：桥回填头探测（fetch Response.headers 接口；空 Headers = 无回填头）
     async json() {
       return body;
     },

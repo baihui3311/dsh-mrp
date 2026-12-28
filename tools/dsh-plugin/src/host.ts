@@ -397,8 +397,11 @@ export function apply(ctx: HarnessContext, config: BhmrpPluginConfig = {}): void
       if (value === undefined || hopByHop.has(key.toLowerCase())) continue
       headers[key.toLowerCase()] = Array.isArray(value) ? value.join(', ') : value
     }
-    // ② SSO 会话桥（批12）：请求未带 `x-session`（浏览器未手动登录）且 SSO 已配 ⇒ 注入换来的
-    // MRP 会话令牌；用户手动登录的 `x-session` 优先，绝不被覆盖。注入后上游 401 ⇒ 清缓存重握手。
+    // ② SSO 会话桥（批12；批19 死锁修复）：请求未带 `x-session` 且 SSO 已配 ⇒ 注入换来的
+    // MRP 会话令牌；用户手动登录的 `x-session` 优先——**但旧失效令牌会死锁**（每请求带旧值
+    // → 401 → 前端永远拿不到新令牌）。修法：带 `x-session` 的请求上游 401 且 SSO 已配 ⇒
+    // 剥离旧令牌 → 重握手换新令牌 → **重放一次**（只一次，防循环），并经 `x-bhmrp-session`
+    // 响应头回填给前端（api-client 读头自愈 localStorage）。无 SSO 配置保持透传 401。
     let usedSsoToken = false
     if (ssoEnabled && headers['x-session'] === undefined) {
       if (ssoToken === null) ssoToken = await ssoHandshake()
@@ -415,12 +418,33 @@ export function apply(ctx: HarnessContext, config: BhmrpPluginConfig = {}): void
       })
     }
     const payload = chunks.length > 0 ? new Uint8Array(Buffer.concat(chunks)) : undefined
-    const upstream = await fetch(target, {
-      method: incoming.method ?? 'GET',
-      headers,
-      body: payload,
-    })
-    if (usedSsoToken && upstream.status === 401) ssoToken = null // 令牌过期/被登出 ⇒ 下次重握手
+    const fetchUpstream = (hdrs: Record<string, string>) =>
+      fetch(target, {
+        method: incoming.method ?? 'GET',
+        headers: hdrs,
+        body: payload,
+      })
+    let upstream = await fetchUpstream(headers)
+    if (usedSsoToken && upstream.status === 401) {
+      ssoToken = null // 令牌过期/被登出 ⇒ 下次重握手
+    }
+    // 批19（doc 111 · SSO 死锁修复）：请求**自带** `x-session`（前端 localStorage 旧失效令牌）
+    // 且上游 401 且 SSO 已配 ⇒ 剥离旧令牌 → 重握手取新令牌 → 以新令牌**重放一次**；
+    // 新令牌经 `x-bhmrp-session` 响应头回填，前端 api-client 读头自愈更新本地存储。
+    // 只重放一次：新令牌仍 401（会话被服务端拒）就透传 401，不循环。
+    if (
+      upstream.status === 401 &&
+      ssoEnabled &&
+      headers['x-session'] !== undefined &&
+      headers['x-session'] !== ssoToken
+    ) {
+      const fresh = await ssoHandshake()
+      if (fresh !== null) {
+        ssoToken = fresh
+        const retryHeaders = { ...headers, 'x-session': fresh }
+        upstream = await fetchUpstream(retryHeaders)
+      }
+    }
     const outHeaders: Record<string, string> = {}
     upstream.headers.forEach((value, key) => {
       if (key === 'content-length' || key === 'transfer-encoding') return
@@ -429,7 +453,7 @@ export function apply(ctx: HarnessContext, config: BhmrpPluginConfig = {}): void
     // 批16（doc 108 · SSO 未生效根因②）：前端登录态判定依赖本地令牌（api-client localStorage）——
     // 桥注入只让单次请求通，前端仍显「未登录」。桥生效时在响应头回填会话令牌，api-client
     // 读到即 `setSessionToken` 自愈（standalone 无此头 ⇒ 永不触发）。
-    if (usedSsoToken && ssoToken !== null) outHeaders['x-bhmrp-session'] = ssoToken
+    if (ssoEnabled && ssoToken !== null) outHeaders['x-bhmrp-session'] = ssoToken
     outgoing.writeHead(upstream.status, outHeaders)
     // GET 也要回上游响应体（此前三元把无请求体的 GET 一并置空 ⇒ 反代响应空体，真机暴露）
     const bytes = incoming.method === 'HEAD' ? undefined : new Uint8Array(await upstream.arrayBuffer())

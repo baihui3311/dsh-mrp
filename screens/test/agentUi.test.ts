@@ -615,11 +615,12 @@ describe('AgentEntryView SSR：新会话入口（Composer / 4 建议 / 上下文
     expect(html).toContain('自动 · 写操作需审批'); // 模式控件保留
     expect(html).toContain('Enter 发送 · Shift+Enter 换行'); // tooltip 承载（批11 口径）
     expect(html).toContain('当前使用规则助手，模型接入稍后开放'); // notice 红条/提示保留
-    // ③ 首屏视线里只有三件套：四卡与上下文条不在入口视图
-    expect(html).not.toContain('data-testid="agent-context-bar"');
+    // ③ 批19（doc 111）：首屏 = hero（徽标+产品标题+问候副行）+ 输入框 + chips + 卡片网格（S02 标杆）
+    expect(html).toContain('data-testid="agent-hero"');
+    expect(html).toContain('BHMRP 计划助手');
+    expect(html).toContain('你好'); // greeting 副行（未传 displayName 时泛问候）
+    // 批19：卡片网格回首屏——由 Workspace 挂载（Entry 单测未传 overview ⇒ 不在场，见 Workspace SSR 用例）
     expect(html).not.toContain('data-testid="agent-overview-cards"');
-    expect(html).not.toContain('杭州演示账套');
-    expect(html).not.toContain('数据问题 1 项');
     // chips 直排（4 条能力胶囊，只预填不发送）
     expect(html).toContain('本周哪些料会影响交期？');
     expect(html).toContain('某个物料为什么缺料？');
@@ -1088,17 +1089,16 @@ describe('AgentWorkspace SSR：装配（默认新会话入口 / 会话路由）'
     expect(html).not.toContain('mrp-agent-brand');
     expect(html).toContain('你好'); // 批13：问候（装配层未传 displayName 时泛问候）
     expect(html).toContain('正在确认助手能力');
-    expect(html).toContain('data-testid="agent-overview-toggle"'); // 批13：页头概览按钮
-    expect(html).not.toContain('data-testid="agent-overview-cards"'); // 四卡撤出首屏（面板默认收起）
+    expect(html).not.toContain('agent-overview-toggle'); // 批19：次级面板按钮撤除
     // 会话列表不再常驻渲染（面板默认收起，从页头条打开）
     expect(html).not.toContain('data-testid="agent-session-history"');
     expect(html).toContain('data-testid="agent-panel-toggle"');
     expect(html).toContain('会话（0）');
-    // 批13：四卡撤出首屏（收进页头「概览」面板）；chips 仍在首屏直排
-    expect(html).not.toContain('data-testid="agent-overview-cards"');
-    expect(html).toContain('data-testid="agent-overview-toggle"');
+    // 批19：四卡回首屏（ui-ov 形态）；chips 仍在首屏直排
+    expect(html).toContain('data-testid="agent-overview-cards"');
+    expect(html).toContain('ui-ov-card ui-ov-card--activity');
     expect(html).toContain('data-testid="agent-chips"');
-    expect(html).not.toContain('正在读取会话记录…'); // 批13：四卡 loading 空态随卡撤出首屏
+    expect(html).toContain('正在读取会话记录…'); // 批19：四卡回首屏（Recent loading 诚实态随卡回）
     expect(html).toContain('写操作先审批');
   });
 
@@ -1180,7 +1180,7 @@ describe('doc 68 · 组合渲染：MrpShell + 助手页同屏（rail/顶栏与�
     // 页内容在场
     expect(html).toContain('data-testid="agent-page"');
     expect(html).toContain('data-testid="agent-chips"');
-    expect(html).not.toContain('data-testid="agent-overview-cards"'); // 批13：四卡撤出首屏
+    expect(html).toContain('data-testid="agent-overview-cards"'); // 批19：卡片网格回首屏
     // 第二套壳位不得复发
     expect(html).not.toContain('data-testid="agent-shell"');
     expect(html).not.toContain('mrp-agent-topbar');

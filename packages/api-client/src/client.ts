@@ -284,14 +284,15 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
         throw new ApiUnavailableError(path, error);
       }
 
+      // 批16/批19（doc 108/111 · SSO 桥回填）：DSH 反代对桥生效的响应带 `x-bhmrp-session` 头
+      //（含 **401 重放后**的响应——旧失效令牌的死锁由此解开）。读头即自愈更新本地存储，
+      // 前端登录态与后续请求随之接通。standalone 无此响应头 ⇒ 永不触发。
+      const bridgedSession = response.headers.get('x-bhmrp-session');
+      if (bridgedSession) setSessionToken(bridgedSession); // 空串跳过（诚实空态）；真令牌自愈
+
       if (!response.ok) {
         throw await parseApiError(response, path);
       }
-
-      // 批16（doc 108 · SSO 桥回填）：DSH 反代对注入过 SSO 会话的响应带 `x-bhmrp-session` 头——
-      // 本地无令牌时回填一次，前端登录态显示与后续请求随之自愈。standalone 无此响应头 ⇒ 永不触发。
-      const bridgedSession = response.headers.get('x-bhmrp-session');
-      if (bridgedSession && !getSessionToken()) setSessionToken(bridgedSession);
 
       return (await response.json()) as T;
     },

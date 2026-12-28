@@ -366,6 +366,42 @@ describe('⑥ DSH SSO 会话桥（批12 · doc 102 §2）：admit 门 / 注入 /
     assert.match(new TextDecoder().decode(res.body), /dsh web authentication required/);
   });
 
+  it('②b SSO 死锁修复（批19 · doc 111）：前端旧失效令牌 401 → 剥头重握手 → 新令牌重放一次 → 响应头回填', async () => {
+    const seen: { url: string; method: string; headers: Record<string, string> }[] = [];
+    let handshakeCalls = 0;
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: string | URL, init?: { method?: string; headers?: Record<string, string> }) => {
+      const url = String(input);
+      const entry = { url, method: init?.method ?? 'GET', headers: init?.headers ?? {} };
+      if (url.endsWith('/api/v1/auth/sso')) {
+        handshakeCalls += 1;
+        return new Response(JSON.stringify({ token: `fresh-token-${handshakeCalls}` }), { status: 200 });
+      }
+      seen.push(entry);
+      // 旧令牌 401；新令牌 200
+      const status = entry.headers['x-session'] === 'fresh-token-1' ? 200 : 401;
+      return new Response(JSON.stringify({ ok: status === 200 }), { status });
+    }) as unknown as typeof fetch;
+    try {
+      const h = makeCtx();
+      apply(h.ctx as never, { baseUrl: BASE_CONFIG.baseUrl, env: { MRP_SSO_SECRET: 'k'.repeat(32) } });
+      const api = h.webRoutes.find((r) => r.path === '/bhmrp/api')! as { handler: (req: unknown, res: unknown) => Promise<void> };
+      const res = fakeRes();
+      // 前端 localStorage 旧失效令牌（api-client 每请求带）
+      await api.handler(fakeReq('GET', '/bhmrp/api/v1/session', { 'x-session': 'stale-token' }), res);
+      assert.equal(handshakeCalls, 1); // 剥旧头重握手
+      assert.equal(seen.length, 2); // 首转发 + 新令牌重放一次
+      console.error('SEEN:', JSON.stringify(seen.map(s => [s.headers['x-session'], s.url.slice(-12)])), 'HANDSHAKES:', handshakeCalls)
+      assert.equal(seen[0]!.headers['x-session'], 'stale-token'); // 首转发带旧令牌（上游 401）
+      assert.equal(seen[1]!.headers['x-session'], 'fresh-token-1'); // 重放带新令牌
+      assert.equal(res.statusCode, 200); // 重放成功 → 前端拿到 200
+      assert.equal(res.headers['x-bhmrp-session'], 'fresh-token-1'); // 回填头 → 前端自愈
+      assert.equal(seen[1]!.headers.cookie, undefined);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it('② SSO 已配 + 无 x-session → 握手拿 token 注入 x-session 转发（手动 x-session 优先；未配密钥不注入；握手失败诚实降级；上游 401 清缓存重握手）', async () => {
     const seen: { url: string; method: string; headers: Record<string, string> }[] = [];
     let handshakeCalls = 0;
@@ -406,13 +442,14 @@ describe('⑥ DSH SSO 会话桥（批12 · doc 102 §2）：admit 门 / 注入 /
       await api2.handler(fakeReq('GET', '/bhmrp/api/v1/session', {}), res2);
       assert.equal(seen.at(-1)!.headers['x-session'], undefined);
       assert.equal(handshakeCalls, 1);
-      // ②d 注入后上游 401 → 清缓存，下一请求重握手
+      // ②d 注入后上游 401 → 死锁修复（批19）：同请求内重握手重放一次（新令牌仍 401 就透传），缓存保持新令牌
       sessionStatus = 401;
       await api.handler(fakeReq('GET', '/bhmrp/api/v1/session', {}), fakeRes());
-      assert.equal(seen.at(-1)!.headers['x-session'], 'sso-token-1');
+      assert.equal(seen.at(-1)!.headers['x-session'], 'sso-token-2'); // 重放带新令牌（仍 401 → 透传）
+      assert.equal(handshakeCalls, 2); // 同请求内重握手
       sessionStatus = 200;
       await api.handler(fakeReq('GET', '/bhmrp/api/v1/session', {}), fakeRes());
-      assert.equal(handshakeCalls, 2); // 重握手
+      assert.equal(handshakeCalls, 2); // 缓存复用（不再握手）
       assert.equal(seen.at(-1)!.headers['x-session'], 'sso-token-2');
       // ②e 握手失败 → 诚实降级（无注入、原样转发）
       globalThis.fetch = (async (input: string | URL, init?: { method?: string; headers?: Record<string, string> }) => {

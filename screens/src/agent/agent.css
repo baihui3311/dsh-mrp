@@ -1201,3 +1201,12 @@
   display: grid;
   gap: 12px;
 }
+
+/* 批19（doc 111）：概览卡上下文行（账套 · 运算 · 问题数并入本月卡 foot 上方） */
+.ui-ov-context {
+  margin: auto 0 0;
+  padding: 6px 8px;
+  border-radius: var(--aui-radius-sm);
+  background: var(--aui-subtle);
+  color: var(--aui-muted);
+}
