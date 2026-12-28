@@ -12,6 +12,9 @@
         baseUrl: http://127.0.0.1:5091
         # 宿主 scrubbedParentEnv 会剥 KEY 形态父环境变量 ⇒ server 必需 env 全部经 config 显式给。
         # MRP_ERP_CREDENTIAL_KEY 不写在本文件（git 内）——放 gitignored 的 dsh-erp-key.txt（0600）。
+        # 批12（doc 103）· DSH SSO：envFile 追加 `MRP_SSO_SECRET=<32+字节随机hex>` 行即启用 SSO 桥
+        #（**密钥即开关**：host.ts 反代 SSO 注入与 server 的 /api/v1/auth/sso 路由**同读这一行**，
+        # 两端一致；不配 = 反代只做宿主认证门、server 端点 404，standalone 行为不变）。
         env:
           MRP_PERSONAL_PORT: '5091'
           MRP_PERSONAL_DATA_DIR: /Users/zhangkaiwen/BHMRP/bhmrp-opensource/apps/personal/.dev-data-dsh

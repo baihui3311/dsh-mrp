@@ -29,6 +29,7 @@ function makeCtx() {
   const fetchRoutes: { path: string; methods: readonly string[]; fetch: (req: Request) => Promise<Response> }[] = [];
   const tools: Record<string, unknown>[] = [];
   const calls: string[] = [];
+  let admitBehavior: ((request: unknown) => { peer?: unknown; rejection?: number }) | undefined
   const ctx = {
     subprocess: {
       spawn(spec: { argv: readonly string[]; cwd: string; stdio: Record<string, string>; graceMs: number; env?: Record<string, string> }) {
@@ -51,6 +52,11 @@ function makeCtx() {
       },
     },
     connection: {
+      // 批12（doc 103）：宿主认证门 mock——缺省通过（owner Peer）；用 admitBehavior 覆写测拒绝透传
+      admit(request: unknown) {
+        const behavior = admitBehavior ?? (() => ({ peer: { id: 'p1', principal: { kind: 'owner' } } }));
+        return behavior(request);
+      },
       fetch: {
         register(route: { path: string; methods: readonly string[]; fetch: (req: Request) => Promise<Response> }) {
           calls.push(`route ${route.path}`);
@@ -79,7 +85,19 @@ function makeCtx() {
       effects.push(fn);
     },
   };
-  return { ctx, recorded, effects, fetchRoutes, tools, calls, webRoutes, entryListeners };
+  return {
+    ctx,
+    recorded,
+    effects,
+    fetchRoutes,
+    tools,
+    calls,
+    webRoutes,
+    entryListeners,
+    setAdmit(behavior: (request: unknown) => { peer?: unknown; rejection?: number }) {
+      admitBehavior = behavior;
+    },
+  };
 }
 
 const BASE_CONFIG = { baseUrl: 'http://127.0.0.1:5089' };
@@ -334,6 +352,87 @@ describe('④ MRP 界面投影（doc 84）：静态托管 / SPA fallback / 反�
       globalThis.fetch = originalFetch;
     }
   });
+
+/* ═══════════════════════ 批12（doc 103）· DSH SSO 会话桥 ═══════════════════════ */
+describe('⑥ DSH SSO 会话桥（批12 · doc 102 §2）：admit 门 / 注入 / 手动优先 / 诚实降级', () => {
+  it('① 宿主未登录（admit rejection）→ 反代透传宿主 401/403，不转发 MRP', async () => {
+    const h = makeCtx();
+    h.setAdmit(() => ({ rejection: 401 }));
+    apply(h.ctx as never, { baseUrl: BASE_CONFIG.baseUrl, env: { MRP_SSO_SECRET: 'k'.repeat(32) } });
+    const api = h.webRoutes.find((r) => r.path === '/bhmrp/api')! as { handler: (req: unknown, res: unknown) => Promise<void> };
+    const res = fakeRes();
+    await api.handler(fakeReq('GET', '/bhmrp/api/v1/session', {}), res);
+    assert.equal(res.statusCode, 401);
+    assert.match(new TextDecoder().decode(res.body), /dsh web authentication required/);
+  });
+
+  it('② SSO 已配 + 无 x-session → 握手拿 token 注入 x-session 转发（手动 x-session 优先；未配密钥不注入；握手失败诚实降级；上游 401 清缓存重握手）', async () => {
+    const seen: { url: string; method: string; headers: Record<string, string> }[] = [];
+    let handshakeCalls = 0;
+    let sessionStatus = 200;
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: string | URL, init?: { method?: string; headers?: Record<string, string> }) => {
+      const url = String(input);
+      const entry = { url, method: init?.method ?? 'GET', headers: init?.headers ?? {} };
+      if (url.endsWith('/api/v1/auth/sso')) {
+        handshakeCalls += 1;
+        return new Response(JSON.stringify({ token: `sso-token-${handshakeCalls}` }), { status: 200 });
+      }
+      seen.push(entry);
+      return new Response(JSON.stringify({ ok: sessionStatus === 200 }), { status: sessionStatus });
+    }) as unknown as typeof fetch;
+    try {
+      // ②a 配置了密钥：握手一次、注入、第二请求复用缓存（不再握手）
+      const h = makeCtx();
+      apply(h.ctx as never, { baseUrl: BASE_CONFIG.baseUrl, env: { MRP_SSO_SECRET: 'k'.repeat(32) } });
+      const api = h.webRoutes.find((r) => r.path === '/bhmrp/api')! as { handler: (req: unknown, res: unknown) => Promise<void> };
+      const res1 = fakeRes();
+      await api.handler(fakeReq('GET', '/bhmrp/api/v1/session', {}), res1);
+      assert.equal(handshakeCalls, 1);
+      assert.equal(seen.at(-1)!.headers['x-session'], 'sso-token-1');
+      await api.handler(fakeReq('GET', '/bhmrp/api/v1/session', {}), fakeRes());
+      assert.equal(handshakeCalls, 1); // 缓存复用
+      assert.equal(seen.at(-1)!.headers['x-session'], 'sso-token-1');
+      // ②b 手动 x-session 优先（不注入、不再握手）
+      const manual = fakeRes();
+      await api.handler(fakeReq('GET', '/bhmrp/api/v1/session', { 'x-session': 'manual-token' }), manual);
+      assert.equal(handshakeCalls, 1);
+      assert.equal(seen.at(-1)!.headers['x-session'], 'manual-token');
+      // ②c 未配密钥：新 ctx 不注入不握手
+      const h2 = makeCtx();
+      apply(h2.ctx as never, { baseUrl: BASE_CONFIG.baseUrl });
+      const api2 = h2.webRoutes.find((r) => r.path === '/bhmrp/api')! as { handler: (req: unknown, res: unknown) => Promise<void> };
+      const res2 = fakeRes();
+      await api2.handler(fakeReq('GET', '/bhmrp/api/v1/session', {}), res2);
+      assert.equal(seen.at(-1)!.headers['x-session'], undefined);
+      assert.equal(handshakeCalls, 1);
+      // ②d 注入后上游 401 → 清缓存，下一请求重握手
+      sessionStatus = 401;
+      await api.handler(fakeReq('GET', '/bhmrp/api/v1/session', {}), fakeRes());
+      assert.equal(seen.at(-1)!.headers['x-session'], 'sso-token-1');
+      sessionStatus = 200;
+      await api.handler(fakeReq('GET', '/bhmrp/api/v1/session', {}), fakeRes());
+      assert.equal(handshakeCalls, 2); // 重握手
+      assert.equal(seen.at(-1)!.headers['x-session'], 'sso-token-2');
+      // ②e 握手失败 → 诚实降级（无注入、原样转发）
+      globalThis.fetch = (async (input: string | URL, init?: { method?: string; headers?: Record<string, string> }) => {
+        const url = String(input);
+        const entry = { url, method: init?.method ?? 'GET', headers: init?.headers ?? {} };
+        if (url.endsWith('/api/v1/auth/sso')) return new Response('no', { status: 500 });
+        seen.push(entry);
+        return new Response('{}', { status: 401 });
+      }) as unknown as typeof fetch;
+      const h3 = makeCtx();
+      apply(h3.ctx as never, { baseUrl: BASE_CONFIG.baseUrl, env: { MRP_SSO_SECRET: 'k'.repeat(32) } });
+      const api3 = h3.webRoutes.find((r) => r.path === '/bhmrp/api')! as { handler: (req: unknown, res: unknown) => Promise<void> };
+      const res3 = fakeRes();
+      await api3.handler(fakeReq('GET', '/bhmrp/api/v1/session', {}), res3);
+      assert.equal(seen.at(-1)!.headers['x-session'], undefined); // 降级：无注入，server 401 诚实透传
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
 
   it('④ entry-url 入口：BHMRP 以 open:false 追加（启动打印/交接可见）', async () => {
     const h = makeCtx();

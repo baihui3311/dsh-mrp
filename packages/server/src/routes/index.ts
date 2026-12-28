@@ -3,6 +3,7 @@
  * 接入层只做路由 / 鉴权 / 参数校验，不含业务规则。
  * **组织标识一律取自服务端会话**，不信任前端传入。
  */
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { join } from 'node:path';
 import { Router, paginate, type RequestContext } from '../http/router';
 import { registerLicenseRoutes, type LicensingDeps } from './licensing';
@@ -145,6 +146,12 @@ export interface ServerDeps {
   readonly hasher: { sha256Hex(input: string): string };
   /** 账号存储（个人版固定 1 账号 1 组织，P-04 占位） */
   readonly accounts: AccountStore;
+  /**
+   * 批12（doc 102 §2 · doc 103）：DSH SSO 共享密钥（HMAC-SHA256，与插件 host.ts 共享）。
+   * **密钥即开关**：未配置（缺省）时 `/api/v1/auth/sso` **不注册**（404 化），SSO 桥关闭，
+   * standalone 行为完全不变；值不进日志 / 错误消息（脱敏扫描面口径）。
+   */
+  readonly ssoSecret?: string;
   /** 载入 / 清除示例数据 */
   readonly sampleData: SampleDataService;
   /** 许可状态（本轮未接入鉴权实现，返回诚实默认） */
@@ -166,6 +173,8 @@ export interface AccountStore {
   logout(token?: string): Promise<void>;
   /** docs/71：按请求令牌组装会话（多账号并行互不串用） */
   session(token?: string): Promise<unknown>;
+  /** 批12（doc 103）：DSH SSO 绑定登录——subject 查/建绑定并签发会话（响应形状同 login） */
+  ssoEnsureSession(subject: string): Promise<unknown>;
 }
 
 export interface SampleDataService {
@@ -214,6 +223,63 @@ export function buildRouter(deps: ServerDeps): Router {
 
   /* ───────────── MRP-01 · 会话 ───────────── */
   router.get('/api/v1/auth/status', () => deps.accounts.status());
+
+  /* ───────────── 批12（doc 102 §2 · doc 103）· DSH SSO 绑定登录 ─────────────
+   * **密钥即开关**：`deps.ssoSecret` 未配置时本路由**不注册**（请求 404），SSO 桥关闭，
+   * standalone 行为完全不变。请求认证靠共享密钥 HMAC-SHA256（createHmac(secret).update(`${ts}\n${subject}`)）：
+   *  - `x-bhmrp-sso: v1` + `x-bhmrp-sso-ts`（Unix 秒，±300 秒时钟窗防重放）+
+   *    `x-bhmrp-sso-subject`（必须 `dsh-host`——宿主身份模型只有 owner，见 doc 102 §1.1）+
+   *    `x-bhmrp-sso-sign`（hex 签名）；
+   *  - 绑定语义见 `accounts.ssoEnsureSession`（首绑唯一启用账号；数 ≠ 1 CONFLICT）；
+   *  - 会话铸造 + 审计 `auth-sso` 同事务（auditedApplicationWrite，批5 事务纪律）；
+   *  - 密钥/签名不出现在任何日志或错误消息（脱敏扫描面口径）。 */
+  if (deps.ssoSecret !== undefined && deps.ssoSecret !== '') {
+    const expectedSubject = 'dsh-host';
+    const ssoWindowSeconds = 300;
+    const timingSafeEqualStr = (a: string, b: string): boolean => {
+      const ab = Buffer.from(a);
+      const bb = Buffer.from(b);
+      return ab.length === bb.length && timingSafeEqual(ab, bb);
+    };
+    router.post('/api/v1/auth/sso', async (ctx) => {
+      const header = (name: string): string => {
+        const v = ctx.headers[name];
+        return typeof v === 'string' ? v : '';
+      };
+      const version = header('x-bhmrp-sso');
+      const ts = header('x-bhmrp-sso-ts');
+      const subject = header('x-bhmrp-sso-subject');
+      const sign = header('x-bhmrp-sso-sign');
+      if (version !== 'v1' || ts === '' || subject !== expectedSubject || sign === '') {
+        throw new DomainError('VALIDATION_FAILED', 'SSO 请求头不完整或 subject 不受支持。');
+      }
+      const tsNumber = Number(ts);
+      if (!Number.isFinite(tsNumber) || Math.abs(Date.now() / 1000 - tsNumber) > ssoWindowSeconds) {
+        throw new DomainError('VALIDATION_FAILED', 'SSO 时间戳超出允许窗口。');
+      }
+      const expectedSign = createHmac('sha256', deps.ssoSecret!).update(`${ts}\n${subject}`).digest('hex');
+      if (!timingSafeEqualStr(sign, expectedSign)) {
+        throw new DomainError('UNAUTHORIZED', 'SSO 签名校验失败。');
+      }
+      return auditedApplicationWrite(async () => {
+        const session = await deps.accounts.ssoEnsureSession(subject);
+        if (auditTrail) {
+          const info = (session ?? {}) as { accountId?: string; orgId?: string };
+          await appendAudit(auditTrail, {
+            orgId: info.orgId ?? ctx.orgId,
+            operator: info.accountId ?? subject,
+            objectType: 'auth-sso',
+            objectId: info.accountId ?? subject,
+            beforeValue: null,
+            // 密钥与签名永不入审计；只记绑定事实（subject 与落到的账号）
+            afterValue: { subject, account: info.accountId ?? null, orgId: info.orgId ?? ctx.orgId },
+          });
+        }
+        return session;
+      });
+    });
+  }
+
   router.post('/api/v1/auth/login', async (ctx) => {
     const body = ctx.body as { account?: string; password?: string; remember?: boolean } | undefined;
     if (!body?.account || !body.password) {

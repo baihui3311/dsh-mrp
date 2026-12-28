@@ -44,6 +44,9 @@ export const BOOTSTRAP_PUBLIC_PATHS: readonly PublicPathDecl[] = [
   { path: '/api/v1/auth/login', method: 'POST' },
   { path: '/api/v1/auth/setup', method: 'POST' },
   { path: '/api/v1/auth/logout', method: 'POST' },
+  // 批12（doc 103）：DSH SSO 握手——匿名可达但**自带共享密钥 HMAC 验签**（密钥未配时路由不注册=404，
+  // 公开声明无副作用）；与 login/setup 同为「自持认证」的引导端点
+  { path: '/api/v1/auth/sso', method: 'POST' },
 ];
 
 /**

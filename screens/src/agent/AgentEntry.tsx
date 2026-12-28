@@ -1,20 +1,20 @@
 /**
- * 新会话入口视图（item 40 · 纯呈现层，doc 68 按 S02 助手首页形状重排）：
- * 居中域标题 + composer（含「自动 · 写操作需审批」模式语义）+ **快捷 chips 行** + **概览四卡** + 上下文脚注。
- *
- * 与改造前的差别只有排布与 chips 交互（chip 点击＝**预填 composer**，不自动发送）；
- * 诚实横幅（`notice`）、上下文脚注（`context`）、审批语义、确定性 intent 产品逻辑一字未改。
+ * 新会话入口视图（批13 · doc 104 · KevinUI 化重排，用户裁决「首屏视线里只有三件套」）：
+ * **问候（你好，{用户名}）+ 干净大输入框 + 能力 chips 直排**——零说明、零卡片堆。
+ * 概览四卡与上下文状态条撤出首屏，由 Workspace 装进页头「概览」按钮的次级面板；
+ * 红条错误态（notice）、附件/输入错误反馈保留（必要信息）。chips 点击＝预填 composer（不自动发送）。
  * 无路由 hook、无数据请求，SSR / 纯函数测试可直接渲染断言；真实取数与 SSE 由 AgentWorkspace 负责。
  */
-import type { ReactNode } from 'react';
-import type { AgentAssistantNotice, AgentContextSummary, AgentSuggestion } from './agentModel';
+import type { AgentAssistantNotice, AgentSuggestion } from './agentModel';
 import { AGENT_SUGGESTIONS } from './agentModel';
 import { AgentComposer } from './AgentComposer';
 
 export interface AgentEntryViewProps {
-  readonly orgName?: string | null;
+  /** 批13：问候语用户名（取自现有会话状态 displayName；缺省/未登录 = 泛问候「你好」） */
+  readonly userName?: string | null;
+  /** 输入框 placeholder（批13：短句「问计划、缺料、交期」；缺省同此） */
+  readonly placeholder?: string;
   readonly notice: AgentAssistantNotice | null;
-  readonly context: AgentContextSummary;
   readonly busy: boolean;
   readonly canAsk: boolean;
   readonly attachNotice: string | null;
@@ -27,19 +27,16 @@ export interface AgentEntryViewProps {
   readonly onSendSuggestion?: (suggestion: AgentSuggestion) => void;
   readonly onAttach: () => void;
   readonly onRetryTools?: () => void;
-  readonly onNavigate: (to: string) => void;
   /** chips 预填载荷（由 Workspace 递增 token；本视图只负责渲染与回调） */
   readonly prefill?: { text: string; token: number } | null;
   /** chip 点击＝预填，不发送（发送权留给用户，写操作仍要先过审批） */
   readonly onPickChip?: (suggestion: AgentSuggestion) => void;
-  /** 概览四卡由 Workspace 组好数据后传入；`null` = 数据面未就绪 ⇒ 渲染诚实占位而不是空卡阵列 */
-  readonly overview?: ReactNode | null;
 }
 
 export function AgentEntryView({
-  orgName,
+  userName = null,
+  placeholder,
   notice,
-  context,
   busy,
   canAsk,
   attachNotice,
@@ -47,16 +44,14 @@ export function AgentEntryView({
   onSend,
   onAttach,
   onRetryTools,
-  onNavigate,
   prefill = null,
   onPickChip,
-  overview = null,
 }: AgentEntryViewProps) {
   const sendBlocked = busy || !canAsk;
   return (
     <section className="mrp-agent-entry" aria-label="新会话" data-testid="agent-entry">
       <div className="mrp-agent-entry-inner">
-        <h1 className="mrp-agent-title">今天想先弄清楚哪件事？</h1>
+        <h1 className="mrp-agent-title">你好{userName?.trim() ? `，${userName.trim()}` : ''}</h1>
 
         {notice ? (
           <div
@@ -75,7 +70,7 @@ export function AgentEntryView({
 
         <div className="mrp-agent-entry-composer">
           <AgentComposer
-            placeholder="问我：本周哪些料会影响交期？或：某个物料为什么缺料？"
+            placeholder={placeholder ?? "问计划、缺料、交期"}
             onSend={(message) => onSend(message)}
             onAttach={onAttach}
             busy={busy}
@@ -115,25 +110,6 @@ export function AgentEntryView({
           ))}
         </section>
 
-        {overview}
-
-        <section className="mrp-agent-context" aria-label="当前上下文" data-testid="agent-context-bar">
-          <span className="mrp-agent-context-dot" aria-hidden="true" />
-          <span className="mrp-agent-context-text">
-            当前上下文：<b>{orgName?.trim() || context.orgLine.replace(/^当前账套：/, '')}</b>
-            <span className="mrp-agent-context-sep"> · </span>
-            {context.runLine}
-            <span className="mrp-agent-context-sep"> · </span>
-            {context.issuesLine}
-          </span>
-          <button
-            type="button"
-            className="mrp-agent-link-btn"
-            onClick={() => onNavigate(context.hasCompletedRun ? '/runs/current/plans' : '/runs')}
-          >
-            {context.hasCompletedRun ? '查看计划结果 →' : '去运算 →'}
-          </button>
-        </section>
       </div>
     </section>
   );

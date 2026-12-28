@@ -113,6 +113,8 @@ export function AgentWorkspace({
   const [attachNotice, setAttachNotice] = useState<string | null>(null);
   // doc 68：会话列表从「自成一档的壳侧栏」搬进页内面板（壳只剩 MrpShell 一档）
   const [panelOpen, setPanelOpen] = useState(false);
+  // 批13（doc 104）：页头「概览」次级面板——四卡与上下文状态条撤出首屏后收纳于此
+  const [overviewOpen, setOverviewOpen] = useState(false);
   const [prefill, setPrefill] = useState<{ text: string; token: number } | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
@@ -409,6 +411,15 @@ export function AgentWorkspace({
         >
           {panelOpen ? '收起会话' : `会话（${String(sessions.length)}）`}
         </button>
+        <button
+          type="button"
+          className="mrp-agent-link-btn"
+          data-testid="agent-overview-toggle"
+          aria-expanded={overviewOpen}
+          onClick={() => setOverviewOpen((open) => !open)}
+        >
+          {overviewOpen ? '收起概览' : '概览'}
+        </button>
         <span className="mrp-agent-pagebar-title" data-testid="agent-crumb">
           {crumb}
         </span>
@@ -427,6 +438,39 @@ export function AgentWorkspace({
           </span>
         )}
       </header>
+
+      {/* 批13（doc 104）：概览次级面板——上下文状态条 + 概览四卡收纳于此（撤出首屏，页头「概览」按钮开合） */}
+      {overviewOpen ? (
+        <div className="mrp-agent-overview-pop" data-testid="agent-overview-panel">
+          <section className="mrp-agent-context" aria-label="当前上下文" data-testid="agent-context-bar">
+            <span className="mrp-agent-context-dot" aria-hidden="true" />
+            <span className="mrp-agent-context-text">
+              当前上下文：<b>{orgName?.trim() || displayOrgName?.trim() || context.orgLine.replace(/^当前账套：/, '')}</b>
+              <span className="mrp-agent-context-sep"> · </span>
+              {context.runLine}
+              <span className="mrp-agent-context-sep"> · </span>
+              {context.issuesLine}
+            </span>
+            <button
+              type="button"
+              className="mrp-agent-link-btn"
+              onClick={() => onNavigate(context.hasCompletedRun ? '/runs/current/plans' : '/runs')}
+            >
+              {context.hasCompletedRun ? '查看计划结果 →' : '去运算 →'}
+            </button>
+          </section>
+          <AgentOverviewCards
+            activity={activity}
+            recent={recent}
+            recentState={sessionsResource.unavailable ? 'unavailable' : sessionsResource.loading ? 'loading' : 'ready'}
+            approvals={null}
+            month={monthSummary}
+            currentSessionId={null}
+            onOpenSession={onOpenSession}
+            onNavigate={onNavigate}
+          />
+        </div>
+      ) : null}
 
       <div className="mrp-agent-viewport">
         {inConversation ? (
@@ -452,9 +496,8 @@ export function AgentWorkspace({
           />
         ) : (
           <AgentEntryView
-            orgName={displayOrgName}
+            userName={sessionInfo?.displayName ?? null}
             notice={notice}
-            context={context}
             busy={busy}
             canAsk={canAsk}
             attachNotice={attachNotice}
@@ -465,19 +508,6 @@ export function AgentWorkspace({
             prefill={prefill}
             onAttach={handleAttach}
             onRetryTools={toolsResource.reload}
-            onNavigate={onNavigate}
-            overview={
-              <AgentOverviewCards
-                activity={activity}
-                recent={recent}
-                recentState={sessionsResource.unavailable ? 'unavailable' : sessionsResource.loading ? 'loading' : 'ready'}
-                approvals={null}
-                month={monthSummary}
-                currentSessionId={null}
-                onOpenSession={onOpenSession}
-                onNavigate={onNavigate}
-              />
-            }
           />
         )}
       </div>

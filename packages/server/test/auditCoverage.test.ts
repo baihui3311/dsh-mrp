@@ -231,6 +231,8 @@ describe('docs/97 · M3 · 写端点审计全覆盖（源码机检）', () => {
       'POST /api/v1/auth/login',
       'POST /api/v1/auth/setup',
       'POST /api/v1/auth/logout',
+      // 批12（doc 103）：DSH SSO 握手——绑定 + 签发会话 + 审计 auth-sso（routes/index.ts 内联审计）
+      'POST /api/v1/auth/sso',
       'POST /api/v1/plans/{planId}:force-close',
       'POST /api/v1/plans/{planId}:confirm',
       // doc 41 · A-5：锁定 / 解锁两条写路由同样必须登记审计落点

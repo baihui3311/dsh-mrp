@@ -435,6 +435,6 @@ describe('③ 结构性机检：app 级表 INSERT 必须覆盖 NOT NULL 且无�
     expect(code).toContain('CREATE TABLE IF NOT EXISTS app_account');
     expect(code).toContain('CREATE TABLE IF NOT EXISTS app_session');
     expect((code.match(/INSERT INTO app_account \(/g) ?? []).length).toBe(2); // setup + saveUser
-    expect((code.match(/INSERT INTO app_session \(/g) ?? []).length).toBe(2); // setup + login
+    expect((code.match(/INSERT INTO app_session \(/g) ?? []).length).toBe(3); // setup + login + sso（批12 doc 103）
   });
 });

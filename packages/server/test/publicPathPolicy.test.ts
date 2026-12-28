@@ -184,11 +184,12 @@ describe('MRP 免登录清单收紧后的机检', () => {
    * **本轮的核心安全断言**：匿名可达的写方法集合必须恰好等于
    * 「登录/初始化/登出 + 激活三件套」。多出一个就意味着未登录可写。
    */
-  it('匿名可达的写接口只有引导与激活，没有其它写操作', () => {
+  it('匿名可达的写接口只有引导/自持认证与激活，没有其它写操作（批12：auth/sso 自带 HMAC 验签）', () => {
     const ALLOWED_ANON_WRITE = [
       'POST /api/v1/auth/login',
       'POST /api/v1/auth/setup',
       'POST /api/v1/auth/logout',
+      'POST /api/v1/auth/sso', // 批12（doc 103）：自持认证端点（共享密钥 HMAC 验签，密钥未配=404）
       'POST /api/v1/activation/activate',
       'POST /api/v1/activation/renew',
       'POST /api/v1/activation/transfer',
@@ -218,6 +219,7 @@ describe('MRP 免登录清单收紧后的机检', () => {
       '/api/v1/auth/login',
       '/api/v1/auth/logout',
       '/api/v1/auth/setup',
+      '/api/v1/auth/sso', // 批12（doc 103）：自持认证（自带 HMAC 验签；密钥未配=路由不注册）
     ]);
   });
 

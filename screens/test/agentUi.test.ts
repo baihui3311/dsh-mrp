@@ -586,14 +586,13 @@ const FORBIDDEN_HTML_RE =
 
 describe('AgentEntryView SSR：新会话入口（Composer / 4 建议 / 上下文条 / 规则助手提示）', () => {
   const baseProps = {
-    orgName: '杭州演示账套',
+    userName: '陈计划',
     notice: {
       tone: 'info' as const,
       text: '当前使用规则助手，模型接入稍后开放',
       canAsk: true,
       retryable: false,
     },
-    context: baseContext(),
     busy: false,
     canAsk: true,
     attachNotice: null,
@@ -601,22 +600,27 @@ describe('AgentEntryView SSR：新会话入口（Composer / 4 建议 / 上下文
     onSend: () => undefined,
     onSendSuggestion: () => undefined,
     onAttach: () => undefined,
-    onNavigate: () => undefined,
   };
 
-  it('渲染标题/引导、affectUI Chat Composer、4 个建议问题、当前上下文条与规则助手提示', () => {
+  it('批13 三件套：问候（含用户名）、干净输入框（短 placeholder）、4 个能力 chips 直排；零说明零卡片', () => {
     const html = renderToStaticMarkup(createElement(AgentEntryView, baseProps));
-    expect(html).toContain('今天想先弄清楚哪件事？');
+    // ① 问候（用户名来自现有会话状态 displayName；未登录泛问候）
+    expect(html).toContain('你好，陈计划');
+    expect(html).not.toContain('今天想先弄清楚哪件事？');
+    // ② 输入框：短 placeholder（批13），affectUI Composer 保留
     expect(html).toContain('data-testid="agent-composer"');
     expect(html).toContain('ui-chat-composer');
-    expect(html).toContain('问我：本周哪些料会影响交期？');
-    expect(html).toContain('自动 · 写操作需审批');
-    expect(html).toContain('Enter 发送 · Shift+Enter 换行');
-    expect(html).toContain('当前使用规则助手，模型接入稍后开放');
-    expect(html).toContain('data-testid="agent-context-bar"');
-    expect(html).toContain('杭州演示账套');
-    expect(html).toContain('最近运算');
-    expect(html).toContain('数据问题 1 项');
+    expect(html).toContain('问计划、缺料、交期');
+    expect(html).not.toContain('问我：本周哪些料会影响交期？');
+    expect(html).toContain('自动 · 写操作需审批'); // 模式控件保留
+    expect(html).toContain('Enter 发送 · Shift+Enter 换行'); // tooltip 承载（批11 口径）
+    expect(html).toContain('当前使用规则助手，模型接入稍后开放'); // notice 红条/提示保留
+    // ③ 首屏视线里只有三件套：四卡与上下文条不在入口视图
+    expect(html).not.toContain('data-testid="agent-context-bar"');
+    expect(html).not.toContain('data-testid="agent-overview-cards"');
+    expect(html).not.toContain('杭州演示账套');
+    expect(html).not.toContain('数据问题 1 项');
+    // chips 直排（4 条能力胶囊，只预填不发送）
     expect(html).toContain('本周哪些料会影响交期？');
     expect(html).toContain('某个物料为什么缺料？');
     expect(html).toContain('重新运算并告诉我变了什么');
@@ -633,15 +637,10 @@ describe('AgentEntryView SSR：新会话入口（Composer / 4 建议 / 上下文
     expect(html).not.toMatch(FORBIDDEN_HTML_RE);
   });
 
-  it('无已完成运算：上下文条诚实显示「尚未完成运算」并给去运算入口', () => {
-    const html = renderToStaticMarkup(
-      createElement(AgentEntryView, {
-        ...baseProps,
-        context: baseContext({ runs: [], issues: [] }),
-      }),
-    );
-    expect(html).toContain('尚未完成运算');
-    expect(html).toContain('去运算');
+  it('批13：入口视图不再渲染上下文条（「尚未完成运算」等状态由页头概览面板承载）', () => {
+    const html = renderToStaticMarkup(createElement(AgentEntryView, baseProps));
+    expect(html).not.toContain('尚未完成运算');
+    expect(html).not.toContain('去运算');
   });
 
   it('能力不可用 / 接口不可用：提示业务化 + 建议问题禁用 + 重试入口（单条提示）', () => {
@@ -1087,17 +1086,19 @@ describe('AgentWorkspace SSR：装配（默认新会话入口 / 会话路由）'
     expect(html).not.toContain('data-testid="agent-shell"');
     expect(html).not.toContain('mrp-agent-topbar');
     expect(html).not.toContain('mrp-agent-brand');
-    expect(html).toContain('今天想先弄清楚哪件事？');
+    expect(html).toContain('你好'); // 批13：问候（装配层未传 displayName 时泛问候）
     expect(html).toContain('正在确认助手能力');
+    expect(html).toContain('data-testid="agent-overview-toggle"'); // 批13：页头概览按钮
+    expect(html).not.toContain('data-testid="agent-overview-cards"'); // 四卡撤出首屏（面板默认收起）
     // 会话列表不再常驻渲染（面板默认收起，从页头条打开）
     expect(html).not.toContain('data-testid="agent-session-history"');
     expect(html).toContain('data-testid="agent-panel-toggle"');
     expect(html).toContain('会话（0）');
-    // 四卡在场，且首屏审批卡走「入口页无会话上下文」的诚实空态
-    expect(html).toContain('data-testid="agent-overview-cards"');
-    expect(html).toContain('data-testid="agent-approvals-empty"');
+    // 批13：四卡撤出首屏（收进页头「概览」面板）；chips 仍在首屏直排
+    expect(html).not.toContain('data-testid="agent-overview-cards"');
+    expect(html).toContain('data-testid="agent-overview-toggle"');
     expect(html).toContain('data-testid="agent-chips"');
-    expect(html).toContain('正在读取会话记录…');
+    expect(html).not.toContain('正在读取会话记录…'); // 批13：四卡 loading 空态随卡撤出首屏
     expect(html).toContain('写操作先审批');
   });
 
@@ -1179,7 +1180,7 @@ describe('doc 68 · 组合渲染：MrpShell + 助手页同屏（rail/顶栏与�
     // 页内容在场
     expect(html).toContain('data-testid="agent-page"');
     expect(html).toContain('data-testid="agent-chips"');
-    expect(html).toContain('data-testid="agent-overview-cards"');
+    expect(html).not.toContain('data-testid="agent-overview-cards"'); // 批13：四卡撤出首屏
     // 第二套壳位不得复发
     expect(html).not.toContain('data-testid="agent-shell"');
     expect(html).not.toContain('mrp-agent-topbar');

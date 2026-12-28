@@ -25,6 +25,7 @@
  *  - server 启动命令由 config 提供（缺省 = 宿主 Node 直跑 TS 源，Node ≥22.6 类型剥离）；
  *    serverCommand 含路径时请给**绝对路径**（seam 的 resolveExecutable 拒绝含分隔符的相对路径）。
  */
+import { createHmac } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, normalize, resolve } from 'node:path';
 
@@ -95,6 +96,10 @@ function withDefaults(config: BhmrpPluginConfig) {
   // （与本机 5091 实例的会话绑定；不进 patch.yml / git）。取出后不再透传给 server 子进程。
   const token = config.token ?? env['BHMRP_SESSION_TOKEN']
   delete env['BHMRP_SESSION_TOKEN']
+  // 批12（doc 102 §2 · doc 103）：DSH SSO 共享密钥——envFile 的 `MRP_SSO_SECRET` 行（0600 gitignored，
+  // 可与 dsh-erp-key.txt 同文件共存）。**密钥即开关**：不配 = SSO 桥关闭（反代只做宿主认证门）；
+  // 配了则 host.ts 与 server 子进程**同读一份值**（env 照常透传给子进程装配同名路由），两端一致。
+  const ssoSecret = env['MRP_SSO_SECRET'] ?? ''
   return {
     serverCommand: config.serverCommand ?? process.execPath,
     serverArgs: config.serverArgs ?? ['apps/personal/server/main.ts'],
@@ -102,6 +107,7 @@ function withDefaults(config: BhmrpPluginConfig) {
     cwd,
     previewDist: config.previewDist ?? resolve(import.meta.dirname, '../dist/preview'),
     token,
+    ssoSecret,
     // doc 83 · D-2：文件先、显式 env 后；空对象不透传（保持 doc 75「缺省零环境」形状）
     env: Object.keys(env).length > 0 ? env : undefined,
   }
@@ -139,6 +145,13 @@ interface ConnectionSeam {
       fetch(req: Request): Promise<Response>
     }): void
   }
+  /**
+   * 批12（doc 102 §1.1 · doc 103）：宿主原生认证判定（`dsh-client-connection` admit）——
+   * 校验请求的宿主签名 cookie / launch token（isTrusted + browserAuth），通过返回 `{ peer }`
+   * （principal=owner）、否则 `{ rejection: 401 | 403 }`。插件与宿主同进程（cordis patch），
+   * secret 一致 ⇒ 反代用它作「宿主已登录」门，不自行验宿主 cookie。
+   */
+  admit(request: unknown): { peer?: unknown; rejection?: number }
 }
 
 /** doc 84 · O-D2：宿主 WebServer seam（packages/host/webserver：exact/prefix + resource/handler + auth） */
@@ -274,6 +287,38 @@ export function apply(ctx: HarnessContext, config: BhmrpPluginConfig = {}): void
     }),
   )
 
+  /* ── 批12（doc 102 §2 · doc 103）：DSH SSO 会话桥 ──
+   * `ssoSecret` 配置了才启用：反代对**无 `x-session` 头**的请求注入 host.ts 换来的 MRP 会话令牌
+   * （先经一次 `POST {baseUrl}/api/v1/auth/sso` 握手：HMAC-SHA256(secret, `${ts}\n${subject}`)，
+   * subject 固定 `dsh-host`——宿主身份模型只有 owner，见 doc 102 §1.1）。令牌只存内存、不落盘；
+   * 握手失败或注入后上游 401 ⇒ 清缓存并在下一请求重握手；握手失败不阻塞原请求（透传 ⇒ server 401，诚实）。
+   * 用户手动登录（浏览器带 `x-session`）优先，绝不被 SSO 令牌覆盖。 */
+  const ssoEnabled = cfg.ssoSecret !== ''
+  let ssoToken: string | null = null
+  const ssoHandshake = async (): Promise<string | null> => {
+    const ts = String(Math.floor(Date.now() / 1000))
+    const subject = 'dsh-host'
+    const sign = createHmac('sha256', cfg.ssoSecret).update(`${ts}\n${subject}`).digest('hex')
+    try {
+      const res = await fetch(`${cfg.baseUrl}/api/v1/auth/sso`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-bhmrp-sso': 'v1',
+          'x-bhmrp-sso-ts': ts,
+          'x-bhmrp-sso-subject': subject,
+          'x-bhmrp-sso-sign': sign,
+        },
+        body: '{}',
+      })
+      if (!res.ok) return null
+      const payload = (await res.json()) as { token?: unknown }
+      return typeof payload.token === 'string' && payload.token !== '' ? payload.token : null
+    } catch {
+      return null
+    }
+  }
+
   /* ── doc 84 · O-D2：MRP 界面投影（webServer 前缀路由） ──
    * 实读结论（doc 73 §1.4 的「待实测」在此闭环）：宿主 webServer 支持 exact/prefix 两类路由
    * （最长前缀匹配；resource=GET/HEAD Fetch 形态、handler=全方法 IncomingMessage 形态）；
@@ -329,6 +374,14 @@ export function apply(ctx: HarnessContext, config: BhmrpPluginConfig = {}): void
       writeHead(status: number, headers: Record<string, string>): unknown
       end(body?: Uint8Array): unknown
     }
+    // ① 宿主认证门（批12）：宿主未登录（cookie/launch token 无效）⇒ 透传宿主 401/403，
+    // 行为与宿主原生页一致——iframe 内不会出现「宿主已登出而 MRP 仍可操作」的错位。
+    const admission = ctx.connection.admit(incoming)
+    if ('rejection' in admission && typeof admission.rejection === 'number') {
+      outgoing.writeHead(admission.rejection, { 'content-type': 'text/plain; charset=utf-8' })
+      outgoing.end(Buffer.from('dsh web authentication required; reopen the URL printed by dsh web.\n'))
+      return
+    }
     const path = incoming.url ?? '/'
     // 只剥挂载段 `/bhmrp`：`/bhmrp/api/v1/…` → `${baseUrl}/api/v1/…`（/api 段属于 server 路由，必须保留）
     const rest = path.startsWith(MOUNT) ? path.slice(MOUNT.length) : path
@@ -337,6 +390,16 @@ export function apply(ctx: HarnessContext, config: BhmrpPluginConfig = {}): void
     for (const [key, value] of Object.entries(incoming.headers)) {
       if (value === undefined || hopByHop.has(key.toLowerCase())) continue
       headers[key.toLowerCase()] = Array.isArray(value) ? value.join(', ') : value
+    }
+    // ② SSO 会话桥（批12）：请求未带 `x-session`（浏览器未手动登录）且 SSO 已配 ⇒ 注入换来的
+    // MRP 会话令牌；用户手动登录的 `x-session` 优先，绝不被覆盖。注入后上游 401 ⇒ 清缓存重握手。
+    let usedSsoToken = false
+    if (ssoEnabled && headers['x-session'] === undefined) {
+      if (ssoToken === null) ssoToken = await ssoHandshake()
+      if (ssoToken !== null) {
+        headers['x-session'] = ssoToken
+        usedSsoToken = true
+      }
     }
     const chunks: Buffer[] = []
     if (incoming.method !== 'GET' && incoming.method !== 'HEAD') {
@@ -351,6 +414,7 @@ export function apply(ctx: HarnessContext, config: BhmrpPluginConfig = {}): void
       headers,
       body: payload,
     })
+    if (usedSsoToken && upstream.status === 401) ssoToken = null // 令牌过期/被登出 ⇒ 下次重握手
     const outHeaders: Record<string, string> = {}
     upstream.headers.forEach((value, key) => {
       if (key === 'content-length' || key === 'transfer-encoding') return

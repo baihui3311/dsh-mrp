@@ -35,6 +35,8 @@ interface AccountRow {
   status: string;
   created_at: string;
   updated_at: string;
+  /** 批12（doc 103）：DSH SSO 绑定列——可空；非空即该宿主 subject 绑定此账号 */
+  dsh_subject?: string;
 }
 
 const ORG_ID = SAMPLE_ORG_ID;
@@ -78,6 +80,21 @@ export interface AccountStoreExtras {
    * 数据」：新建组织必须写进创建者的授权范围，否则创建成功却对所有人不可见。幂等（已授权则跳过）。
    */
   grantOrgToAccount(account: string, orgId: string): void;
+  /**
+   * 批12（doc 102 §2.3 · doc 103）：DSH SSO 绑定登录——按宿主 subject 查/建绑定并签发会话。
+   * 绑定语义：命中即用；未命中且唯一启用账号 → 首绑；数 ≠ 1 → CONFLICT。响应形状同 `login`。
+   */
+  ssoEnsureSession(subject: string): Promise<{
+    accountId: string;
+    displayName: string;
+    orgId: string;
+    roles: string[];
+    permissions: Permission[];
+    setupCompleted: boolean;
+    locale: string;
+    theme: 'light';
+    token: string;
+  }>;
   listUsers(): User[];
   findUser(account: string): User | null;
   saveUser(user: User, passwordHash?: string): void;
@@ -119,7 +136,8 @@ export function createAccountStore(db: DatabaseSync, options: AccountStoreOption
       granted_permissions  TEXT NOT NULL DEFAULT '',
       status               TEXT NOT NULL DEFAULT 'enabled',
       created_at           TEXT NOT NULL,
-      updated_at           TEXT NOT NULL
+      updated_at           TEXT NOT NULL,
+      dsh_subject          TEXT
     );
     CREATE TABLE IF NOT EXISTS app_session (
       token       TEXT PRIMARY KEY,
@@ -138,6 +156,8 @@ export function createAccountStore(db: DatabaseSync, options: AccountStoreOption
     `ALTER TABLE app_account ADD COLUMN granted_permissions TEXT NOT NULL DEFAULT ''`,
     `ALTER TABLE app_account ADD COLUMN status TEXT NOT NULL DEFAULT 'enabled'`,
     `ALTER TABLE app_account ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''`,
+    // 批12（doc 103）：DSH SSO 绑定列——可空；非空值即「该宿主 subject 绑定此账号」（v1 不改绑，解绑走 SQL）
+    `ALTER TABLE app_account ADD COLUMN dsh_subject TEXT`,
   ] as const) {
     try { db.exec(ddl); } catch { /* 列已存在 */ }
   }
@@ -415,6 +435,68 @@ export function createAccountStore(db: DatabaseSync, options: AccountStoreOption
         | undefined;
       if (!account || account.status !== 'enabled') return null;
       return { orgId: row.org_id || ORG_ID, operator: account.account, user: toUser(account) };
+    },
+
+    /**
+     * 批12（doc 102 方案定案 · doc 103）：DSH SSO 绑定登录——按宿主 subject 找/建绑定账号并
+     * 签发 `app_session` 会话（响应形状与 `login` 逐字段一致，令牌随体）。
+     *
+     * 绑定语义（报告 102 §2.3 · 团长三项裁决③）：
+     *  - `dsh_subject` 命中 → 直接按该账号签发（绑定已存在，幂等）；
+     *  - 未命中且**当前恰好只有一个启用账号**（个人版单人语义）→ 首次绑定该账号
+     *    （写 `dsh_subject`；解绑/改绑 v1 不做，走 SQL）；
+     *  - 未命中且启用账号数 ≠ 1 → `CONFLICT`（企业版多账号映射预留，本版不实现）；
+     *  - 口令不参与（subject 由插件侧 HMAC 验签背书，验签在路由层）。
+     * 调用方（routes 的 /auth/sso）负责审计与事务包裹（auditedApplicationWrite 同口径）。
+     */
+    async ssoEnsureSession(subject: string) {
+      const bound = db
+        .prepare('SELECT * FROM app_account WHERE dsh_subject = ? AND status = \'enabled\'')
+        .get(subject) as AccountRow | undefined;
+      let row = bound;
+      if (!row) {
+        const enabled = db
+          .prepare('SELECT * FROM app_account WHERE status = \'enabled\' ORDER BY created_at, account')
+          .all() as unknown as AccountRow[];
+        if (enabled.length !== 1) {
+          const { DomainError } = await import('@mrp/core');
+          throw new DomainError(
+            'CONFLICT',
+            enabled.length === 0
+              ? '尚无启用账号：请先完成首账号初始化，再从 DSH 侧登录。'
+              : '当前存在多个启用账号，SSO 自动绑定被拒绝（需先手动登录一次目标账号，绑定关系由管理员处置）。',
+          );
+        }
+        row = enabled[0];
+        db.prepare('UPDATE app_account SET dsh_subject = ?, updated_at = ? WHERE account = ?').run(
+          subject,
+          now().toISOString(),
+          row.account,
+        );
+      }
+      // 会话铸造段与 `login` 同形状（token 随体；org_id 默认组织；TTL 与过期清理同口径）
+      const token = randomBytes(24).toString('hex');
+      const stamps = sessionTimestamps();
+      purgeExpiredSessions();
+      db.prepare('INSERT INTO app_session (token, account, org_id, created_at, expires_at) VALUES (?, ?, ?, ?, ?)').run(
+        token,
+        row.account,
+        ORG_ID,
+        stamps.createdAt,
+        stamps.expiresAt,
+      );
+      activeToken = token;
+      return {
+        accountId: row.account,
+        displayName: row.display_name,
+        orgId: ORG_ID,
+        roles: [toUser(row).role],
+        permissions: activeUserPermissions(),
+        setupCompleted: true,
+        locale: 'zh-CN',
+        theme: 'light' as const,
+        token,
+      };
     },
 
     async session(token: string | undefined = activeToken ?? undefined) {

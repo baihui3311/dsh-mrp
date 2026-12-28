@@ -213,6 +213,9 @@ const router = buildRouter({
   snapshotArchiveDir: resolve(config.businessDbPath, '..', 'archives', 'snapshots'),
   accounts,
   licenseStatus: createLicenseStatus(verifier),
+  // 批12（doc 102 §2 · doc 103）：DSH SSO 共享密钥——envFile 通道给出（如 dsh-sso-key.txt 的
+  // MRP_SSO_SECRET 行）；**密钥即开关**：不配则 /api/v1/auth/sso 路由不注册（404），standalone 不变
+  ssoSecret: process.env['MRP_SSO_SECRET'],
   licensing: {
     verifier,
     stateReader,

@@ -43,8 +43,9 @@ describe('强制关闭 · 接线', () => {
     );
     expect(ACCOUNTS).toContain('const SOLO_ROLE: Role = COMPOSITE_ROLES[0];');
     // docs/71：status/setup/login 三个出口仍由 activeUserPermissions（活动令牌）算出；
-    // session 出口改为按**请求令牌**的 user 计算（多账号并行互不串用），同为服务端 effectivePermissions
-    expect((ACCOUNTS.match(/permissions: activeUserPermissions\(\)/g) ?? []).length).toBe(3);
+    // session 出口改为按**请求令牌**的 user 计算（多账号并行互不串用），同为服务端 effectivePermissions；
+    // 批12（doc 103）：ssoEnsureSession 是第四个同口径出口（SSO 绑定登录的权限位同源）
+    expect((ACCOUNTS.match(/permissions: activeUserPermissions\(\)/g) ?? []).length).toBe(4);
     expect(ACCOUNTS).toContain('session(token: string | undefined = activeToken ?? undefined)');
     expect(ACCOUNTS).toContain('permissions: user ? [...effectivePermissions(user)] : []');
   });
