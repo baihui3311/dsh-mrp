@@ -18,8 +18,8 @@
   background: var(--fde-bg-page, var(--aui-surface));
   color: var(--aui-ink);
   font-family: var(--aui-font);
-  font-size: 13px;
-  line-height: 1.55;
+  font-size: var(--aui-fs-md);
+  line-height: var(--aui-lh-md);
 }
 
 /* ───────────── 左侧栏 ───────────── */
@@ -55,8 +55,8 @@
   border-radius: var(--aui-radius);
   background: var(--aui-primary);
   color: var(--aui-on-primary);
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--aui-fs-sm);
+  font-weight: var(--aui-weight-semibold);
   letter-spacing: 0.04em;
 }
 
@@ -68,7 +68,7 @@
 
 .mrp-agent-brand-text b {
   font-size: 14px;
-  font-weight: 650;
+  font-weight: var(--aui-weight-semibold);
   color: var(--aui-ink);
   white-space: nowrap;
   overflow: hidden;
@@ -105,8 +105,8 @@
   background: var(--aui-subtle);
   color: var(--aui-ink);
   font: inherit;
-  font-size: 13px;
-  font-weight: 550;
+  font-size: var(--aui-fs-md);
+  font-weight: var(--aui-weight-medium);
   cursor: pointer;
   transition: background 0.12s ease, border-color 0.12s ease;
 }
@@ -174,8 +174,8 @@
   margin: 0;
   padding: 6px 8px;
   color: var(--aui-muted);
-  font-size: 12px;
-  line-height: 1.5;
+  font-size: var(--aui-fs-sm);
+  line-height: 18px;
 }
 
 .mrp-agent-history-error {
@@ -218,7 +218,7 @@
   margin: 2px 4px 0;
   color: var(--aui-muted);
   font-size: 11px;
-  line-height: 1.5;
+  line-height: 18px;
 }
 
 .mrp-agent-side-foot {
@@ -245,8 +245,8 @@
   border-radius: 50%;
   background: var(--aui-info-soft);
   color: var(--aui-info);
-  font-size: 12px;
-  font-weight: 650;
+  font-size: var(--aui-fs-sm);
+  font-weight: var(--aui-weight-semibold);
 }
 
 .mrp-agent-user-text {
@@ -281,7 +281,7 @@
   background: none;
   color: var(--aui-info);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--aui-fs-sm);
   cursor: pointer;
   text-align: left;
 }
@@ -329,14 +329,14 @@
   background: var(--aui-surface);
   color: var(--aui-ink);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--aui-fs-sm);
   cursor: pointer;
 }
 
 .mrp-agent-crumb {
   min-width: 0;
   color: var(--aui-ink);
-  font-size: 13.5px;
+  font-size: var(--aui-fs-md);
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -406,7 +406,7 @@
   font-size: 28px;
   font-weight: 600;
   letter-spacing: -0.01em;
-  line-height: 1.4286;
+  line-height: 34px; /* KevinUI hero 行高（28px→34px 实测配对） */
 }
 
 .mrp-agent-notice {
@@ -421,7 +421,7 @@
   background: var(--aui-subtle);
   color: var(--aui-muted);
   font-size: 12.5px;
-  line-height: 1.5;
+  line-height: 18px;
 }
 
 .mrp-agent-notice--info {
@@ -489,7 +489,7 @@
   margin: 0;
   padding: 0 4px;
   color: var(--aui-muted);
-  font-size: 12px;
+  font-size: var(--aui-fs-sm);
 }
 
 .mrp-agent-input-error {
@@ -498,7 +498,7 @@
   border-radius: var(--aui-radius-sm);
   background: var(--aui-danger-soft);
   color: var(--aui-danger);
-  font-size: 12px;
+  font-size: var(--aui-fs-sm);
 }
 
 .mrp-agent-suggestions {
@@ -540,7 +540,7 @@
 }
 
 .mrp-agent-suggestion-title {
-  font-size: 13px;
+  font-size: var(--aui-fs-md);
   font-weight: 600;
   color: var(--aui-ink);
 }
@@ -548,7 +548,7 @@
 .mrp-agent-suggestion-desc {
   color: var(--aui-muted);
   font-size: 11.5px;
-  line-height: 1.5;
+  line-height: 18px;
 }
 
 .mrp-agent-context {
@@ -561,7 +561,7 @@
   border-radius: var(--aui-radius);
   background: var(--aui-subtle);
   color: var(--aui-muted);
-  font-size: 12px;
+  font-size: var(--aui-fs-sm);
   min-width: 0;
 }
 
@@ -629,14 +629,14 @@
   margin: 0;
   color: var(--aui-ink);
   font-size: 18px;
-  font-weight: 650;
+  font-weight: var(--aui-weight-semibold);
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
 .mrp-agent-conversation-context {
   color: var(--aui-muted);
-  font-size: 12px;
+  font-size: var(--aui-fs-sm);
 }
 
 .mrp-agent-msg {
@@ -656,8 +656,8 @@
   border-radius: 14px;
   background: var(--aui-info-soft);
   color: var(--aui-ink);
-  font-size: 13px;
-  line-height: 1.65;
+  font-size: var(--aui-fs-md);
+  line-height: var(--aui-lh-md);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -672,8 +672,8 @@
   gap: 8px;
   min-width: 0;
   color: var(--aui-ink);
-  font-size: 13.5px;
-  line-height: 1.75;
+  font-size: var(--aui-fs-md);
+  line-height: var(--aui-lh-lg);
   overflow-wrap: anywhere;
 }
 
@@ -699,7 +699,7 @@
   background: var(--aui-warning-soft);
   color: var(--aui-warning);
   font-size: 12.5px;
-  line-height: 1.6;
+  line-height: 18px;
 }
 
 .mrp-agent-sources {
@@ -733,7 +733,7 @@
   gap: 10px;
   flex-wrap: wrap;
   color: var(--aui-danger);
-  font-size: 12px;
+  font-size: var(--aui-fs-sm);
 }
 
 .mrp-agent-msg-actions,
@@ -760,7 +760,7 @@
   background: var(--aui-surface);
   color: var(--aui-ink);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--aui-fs-sm);
   cursor: pointer;
 }
 
@@ -818,8 +818,8 @@
 .mrp-agent-history-state-card p {
   margin: 0;
   color: var(--aui-muted);
-  font-size: 13px;
-  line-height: 1.65;
+  font-size: var(--aui-fs-md);
+  line-height: var(--aui-lh-md);
 }
 
 .mrp-agent-scrim {
@@ -1030,7 +1030,7 @@
 
 .mrp-agent-card-scope {
   color: var(--aui-muted);
-  font-size: 12px;
+  font-size: var(--aui-fs-sm);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1039,14 +1039,14 @@
 .mrp-agent-card-empty {
   margin: 0;
   color: var(--aui-muted);
-  font-size: 13px;
-  line-height: 1.6;
+  font-size: var(--aui-fs-md);
+  line-height: var(--aui-lh-md);
 }
 
 .mrp-agent-card-foot {
   margin: 0;
   color: var(--aui-muted);
-  font-size: 12px;
+  font-size: var(--aui-fs-sm);
 }
 
 .mrp-agent-card-foot b {
@@ -1136,14 +1136,14 @@
 
 .mrp-agent-recent-at {
   color: var(--aui-muted);
-  font-size: 12px;
+  font-size: var(--aui-fs-sm);
   white-space: nowrap;
 }
 
 /* 审批进度：斜纹 pattern + 数字（不靠颜色单独表意） */
 .mrp-agent-approval-headline {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--aui-fs-md);
   color: var(--aui-ink);
 }
 
@@ -1177,7 +1177,7 @@
 
 .mrp-agent-metrics dt {
   color: var(--aui-muted);
-  font-size: 12px;
+  font-size: var(--aui-fs-sm);
 }
 
 .mrp-agent-metrics dd {
