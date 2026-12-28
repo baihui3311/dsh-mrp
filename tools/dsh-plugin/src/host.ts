@@ -345,7 +345,7 @@ export function apply(ctx: HarnessContext, config: BhmrpPluginConfig = {}): void
 
   /** 静态托管 + SPA fallback：/bhmrp/<path> 命中 dist 文件按 MIME 回；无文件 → index.html（深链可用） */
   const servePreview = (request: Request): Response => {
-    const url = new URL(request.url)
+    const url = new URL(request.url, 'http://dsh.local') // 宿主 0.2.1-rc.5 起传相对路径——带基座兼容两种形状（绝对不受影响）
     const rel = decodeURIComponent(url.pathname.slice(MOUNT.length)) // '/xxx' 或 '/'
     const target = normalize(join(previewDist, rel === '/' || rel === '' ? 'index.html' : rel.replace(/^\/+/, '')))
     if (!target.startsWith(normalize(previewDist))) return new Response('Forbidden', { status: 403 })
