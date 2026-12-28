@@ -59,7 +59,7 @@ export function WarningStrip({ children }: { readonly children: ReactNode }) {
     <div
       role="status"
       style={{
-        borderLeft: '3px solid var(--aui-warning)',
+        // 批14（doc 107 · 审计 A4）：去左彩条（KevinUI 无边框警示形态）——soft 底 + 徽标位保留
         background: 'var(--aui-warning-soft)',
         color: 'var(--aui-ink)',
         padding: '8px 10px',
