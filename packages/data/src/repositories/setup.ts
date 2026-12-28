@@ -290,3 +290,59 @@ function mapAuditLog(row: Record<string, unknown>): AuditLogRecord {
     operatedAt: String(row.operated_at),
   };
 }
+
+
+/**
+ * 批32 · 跨端契约：引导**个人进度**（用户 × 组织维度；0030 伴表）。
+ * 与组织就绪状态（`setup_progress`，0001）分离：示例导入 / 组织级校验归组织态，
+ * 「看到哪一步」归用户态——第二位用户重看不继承甲的进度、不触发示例导入。
+ */
+export interface SetupUserProgressRecord {
+  readonly orgId: string;
+  readonly userId: string;
+  readonly setupVersion: string;
+  readonly phase: string;
+  readonly currentStep: string;
+  readonly updatedAt: string;
+}
+
+/** 批32：SetupRepo 的个人进度两方法（供 adapters 的 setupRepo 聚合实现） */
+export function setupUserProgressIo(repo: SetupUserProgressRepository): {
+  getUserProgress(orgId: string, userId: string): SetupUserProgressRecord | undefined;
+  saveUserProgress(record: SetupUserProgressRecord): void;
+} {
+  return {
+    getUserProgress: (orgId, userId) => repo.findByOrgUser(orgId, userId),
+    saveUserProgress: (record) => repo.save(record),
+  };
+}
+
+export class SetupUserProgressRepository extends BaseRepository {
+  findByOrgUser(orgId: string, userId: string): SetupUserProgressRecord | undefined {
+    const row = this.selectOne(
+      `SELECT * FROM setup_user_progress WHERE organization_id = ? AND user_id = ?`,
+      [orgId, userId],
+    );
+    return row
+      ? {
+          orgId: String(row.organization_id),
+          userId: String(row.user_id),
+          setupVersion: String(row.setup_version),
+          phase: String(row.phase),
+          currentStep: String(row.current_step),
+          updatedAt: String(row.updated_at),
+        }
+      : undefined;
+  }
+
+  save(record: SetupUserProgressRecord): void {
+    this.upsert('setup_user_progress', ['organization_id', 'user_id'], {
+      organization_id: record.orgId,
+      user_id: record.userId,
+      setup_version: record.setupVersion,
+      phase: record.phase,
+      current_step: record.currentStep,
+      updated_at: record.updatedAt,
+    });
+  }
+}

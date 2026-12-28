@@ -1020,6 +1020,22 @@ export interface SetupRepo {
   updateTask(task: SetupTaskRecord): Promise<void>;
   listTasks(orgId: string): Promise<SetupTaskRecord[]>;
   findTaskByIdempotencyKey(orgId: string, key: string): Promise<SetupTaskRecord | null>;
+  /**
+   * 批32 · 跨端契约：引导**个人进度**（用户 × 组织 × 引导版本；0030 伴表）。
+   * 可选能力——未实现（旧装配）时用例端点如实报「未装配」，不冒充已支持。
+   */
+  getUserProgress?(orgId: string, userId: string): Promise<SetupUserProgressState | null>;
+  saveUserProgress?(record: SetupUserProgressState): Promise<void>;
+}
+
+/** 批32 · 引导个人进度（用户 × 组织 × 引导版本；组织就绪状态仍在 SetupProgressState 单独管理） */
+export interface SetupUserProgressState {
+  readonly orgId: string;
+  readonly userId: string;
+  readonly setupVersion: string;
+  readonly phase: string;
+  readonly currentStep: string;
+  readonly updatedAt: string;
 }
 
 /* ───────────── 审计 ───────────── */

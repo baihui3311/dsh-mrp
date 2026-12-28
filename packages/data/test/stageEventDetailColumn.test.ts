@@ -5,7 +5,7 @@
  * 「本轮到底展开了几轮、第几轮定的量」只体现在计划行数量上，运算详情的阶段列表看不见。
  *
  * 钉住：
- *  ① 只增不改：0023 在链上、只发一条 ALTER、**可空**且不建表（业务表 45 张 = 0025 起，本迁移不增表）；
+ *  ① 只增不改：0023 在链上、只发一条 ALTER、**可空**且不建表（业务表 46 张 = 0025 起，本迁移不增表）；
  *  ② 仓储「携带才写」：不带该字段的第二次写入**不得把既有留痕抹成 NULL**
  *     （阶段事件是 begin→end 两次写同一主键，与 0013 `voided` / 0022 `scheduling_basis` 同一坑位）；
  *  ③ 0023 之前落库的历史事件读回 `null`（界面标「未记录」，不回填推断值）；
@@ -61,7 +61,7 @@ describe('顺带① · 迁移 0023 与阶段留痕', () => {
     expect(STAGE_EVENT_DETAIL_COLUMN).toBe('detail');
 
     const connection = openBusiness();
-    expect(connection.listTables().length).toBe(45);
+    expect(connection.listTables().length).toBe(46);
     connection.close();
   });
 

@@ -2,7 +2,7 @@
  * 报告 33 · A-2（doc 37 §A-2）—— 迁移 0021 `run_parameter.period_lot_basis` 与仓储读写验收。
  *
  * 钉住：
- *  ① 只增不改：0021 在链上（链尾 ≥ 21）、版本严格递增、**不增表**（业务表 45 张 = 0025 起，本迁移不增表）、只发一条 ALTER；
+ *  ① 只增不改：0021 在链上（链尾 ≥ 21）、版本严格递增、**不增表**（业务表 46 张 = 0025 起，本迁移不增表）、只发一条 ALTER；
  *  ② 双方言渲染逐字符，默认值是带引号的字符串 `'off'`（这列存枚举码，与 0020 的整数默认不同）；
  *  ③ 旧参数行 / 不带该列写入 → 读回 `'off'`（关闭 = 改造前一次性凑整，等值要求的存储侧前提）；
  *  ④ 仓储往返：写 `'week'` 读回 `'week'`；空串 / 空白读回 `'off'`（不产出 `' '` 这种脏值喂内核）；
@@ -60,7 +60,7 @@ describe('A-2 · 迁移 0021 只增不改', () => {
       expect(migrationChecksum(migration)).toMatch(/^[0-9a-f]{32}$/);
     }
     const connection = openBusiness();
-    expect(connection.listTables().length).toBe(45);
+    expect(connection.listTables().length).toBe(46);
     connection.close();
   });
 

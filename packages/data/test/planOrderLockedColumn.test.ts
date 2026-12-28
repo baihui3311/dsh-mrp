@@ -2,7 +2,7 @@
  * doc 41 · A-5 —— 迁移 0024 `plan_order.locked`（建议锁定标记）与锁定落库口。
  *
  * 钉住：
- *  ① 只增不改：0024 在链上、只发一条 ALTER、**布尔默认 0（未锁定）**且不建表（业务表 45 张 = 0025 起，本迁移不增表）；
+ *  ① 只增不改：0024 在链上、只发一条 ALTER、**布尔默认 0（未锁定）**且不建表（业务表 46 张 = 0025 起，本迁移不增表）；
  *  ② 双方言逐字符（SQLite `INTEGER` / SQL Server `bit`），旧行与示例行一律拿默认 0；
  *  ③ 仓储「携带才写」：不带该字段的一次写入**不得把既有锁定清成 0**
  *     （与 0013 `voided` / 0022 `scheduling_basis` 同一坑位——计划行的写入是 upsert）；
@@ -63,7 +63,7 @@ describe('A-5 · 迁移 0024 与锁定落库口', () => {
     expect(versions[versions.length - 1]).toBeGreaterThanOrEqual(24);
 
     const connection = openBusiness();
-    expect(connection.listTables().length).toBe(45);
+    expect(connection.listTables().length).toBe(46);
     connection.close();
   });
 

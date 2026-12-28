@@ -32,6 +32,25 @@ import type { TableDef } from './dialect/types';
  * ai_suggestion / ai_suggestion_evidence / mcp_call_log；item 46 起含
  * agent_session / agent_message / agent_tool_call / agent_approval）。
  */
+/**
+ * 批32 · 跨端契约：引导**个人进度**伴表（0030 建表；主键 = 组织 × 用户；列定义以 0030 为准）。
+ * 不进 CORE_TABLES（0001 不建它——伴表由 0030 负责）；进 BUSINESS_TABLES 清单是为了
+ * 表数基线与「只增不改」机检把这张表当业务表守着。
+ */
+const setupUserProgress: TableDef = {
+  name: 'setup_user_progress',
+  comment: '8.4.18 引导个人进度（批32 · 0030 伴表）',
+  primaryKey: ['organization_id', 'user_id'],
+  columns: [
+    { name: 'organization_id', type: { kind: 'id' }, nullable: false },
+    { name: 'user_id', type: { kind: 'id' }, nullable: false },
+     { name: 'setup_version', type: { kind: 'text', length: 32 }, nullable: false },
+     { name: 'phase', type: { kind: 'text', length: 32 }, nullable: false },
+     { name: 'current_step', type: { kind: 'text', length: 64 }, nullable: false },
+    { name: 'updated_at', type: { kind: 'datetime' }, nullable: false },
+  ],
+};
+
 export const BUSINESS_TABLES: readonly TableDef[] = [
   ...CORE_TABLES,
   ...SUPPLEMENT_TABLES,
@@ -50,6 +69,7 @@ export const BUSINESS_TABLES: readonly TableDef[] = [
   agentToolCall,
   agentApproval,
   planAllocationSource,
+  setupUserProgress,
 ];
 
 /** 4 张许可表（只允许出现在 `license.db`） */

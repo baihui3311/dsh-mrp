@@ -2,7 +2,7 @@
  * doc 38 §3 · 用户裁决③ —— 迁移 0022 `plan_order.scheduling_basis`（本行提前期依据）。
  *
  * 钉住：
- *  ① 只增不改：0022 在链上、只发一条 ALTER、**可空**且不建表（本迁移不增表；业务表 45 张 = 0025 起）；
+ *  ① 只增不改：0022 在链上、只发一条 ALTER、**可空**且不建表（本迁移不增表；业务表 46 张 = 0025 起）；
  *  ② 仓储「携带才写」：不带该字段的写入**不得把既有依据抹成 NULL**
  *     （与 0013 的 `voided` 同一坑位：DO UPDATE 会把留痕清掉）；
  *  ③ 历史行读回 `null` 而不是空串（界面据此显示「未记录」，不伪造依据）；
@@ -62,7 +62,7 @@ describe('裁决③ · 迁移 0022 与仓储读写', () => {
     expect(PLAN_ORDER_SCHEDULING_BASIS_COLUMN).toBe('scheduling_basis');
 
     const connection = openBusiness();
-    expect(connection.listTables().length).toBe(45);
+    expect(connection.listTables().length).toBe(46);
     connection.close();
   });
 

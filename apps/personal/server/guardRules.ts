@@ -222,6 +222,8 @@ export const MRP_ROLE_RULES: readonly RoleRule[] = [
   { path: '/api/v1/setup/sample-data:load', method: 'POST', permission: 'write-masterdata' },
   // 清除示例数据会删业务行，门槛高于录入
   { path: '/api/v1/setup/sample-data:purge', method: 'POST', permission: 'manage-orgs' },
+  // 批32 · 跨端契约：引导个人进度写入（用户 × 组织；组织就绪状态仍在组织级端点）
+  { path: '/api/v1/setup/progress/user', method: 'POST', permission: 'write-masterdata' },
   { path: '/api/v1/runs/*:retry', method: 'POST', permission: 'trigger-run' },
   { path: '/api/v1/runs/*:replay', method: 'POST', permission: 'trigger-run' },
   /*

@@ -77,9 +77,9 @@ function log(overrides: Partial<McpCallLogRecord> = {}): McpCallLogRecord {
 }
 
 describe('M3 · 迁移 0015 三张新表', () => {
-  it('三张表进入业务库（45 张，0025 起）且 0015 仍在迁移链上、版本号不重复不倒退', () => {
+  it('三张表进入业务库（46 张，0025 起）且 0015 仍在迁移链上、版本号不重复不倒退', () => {
     const connection = openBusiness();
-    expect(connection.listTables().length).toBe(45);
+    expect(connection.listTables().length).toBe(46);
     for (const table of ['ai_suggestion', 'ai_suggestion_evidence', 'mcp_call_log']) {
       expect(connection.listTables()).toContain(table);
       expect(BUSINESS_TABLE_NAMES).toContain(table);

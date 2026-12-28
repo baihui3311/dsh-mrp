@@ -355,6 +355,141 @@ export function buildRouter(deps: ServerDeps): Router {
     return created;
   };
 
+  /**
+   * 批32 · 跨端契约：引导**个人进度**（用户 × 组织 × 引导版本；0030 伴表）。
+   * 三态：未开始（started:false）/ 进行中 / 已完成（phase=completed）；
+   * 只读，不触发示例导入任务（组织就绪状态单独管理在组织级端点）。
+   */
+  router.get('/api/v1/setup/progress/user', async (ctx) => {
+    const userId = ctx.user?.userId ?? ctx.operator;
+    if (deps.setupRepo.getUserProgress === undefined) {
+      throw new DomainError('INTERNAL', '个人引导进度仓储未装配（旧装配不支持个人进度）。');
+    }
+    const row = await deps.setupRepo.getUserProgress(ctx.orgId, userId);
+    if (row === null) return { started: false };
+    return {
+      started: true,
+      setupVersion: row.setupVersion,
+      phase: row.phase,
+      currentStep: row.currentStep,
+      updatedAt: row.updatedAt,
+    };
+  });
+
+  /** 批32：个人进度写入（upsert 同主键 ⇒ 重复启动返回同一进行中记录，刷新可恢复）。 */
+  router.post('/api/v1/setup/progress/user', async (ctx) => {
+    if (deps.setupRepo.saveUserProgress === undefined) {
+      throw new DomainError('INTERNAL', '个人引导进度仓储未装配（旧装配不支持个人进度）。');
+    }
+    const userId = ctx.user?.userId ?? ctx.operator;
+    const body = (ctx.body ?? {}) as Record<string, unknown>;
+    const setupVersion = typeof body['setupVersion'] === 'string' ? (body['setupVersion'] as string) : '';
+    const phase = typeof body['phase'] === 'string' ? (body['phase'] as string) : 'phase-1';
+    const currentStep = typeof body['currentStep'] === 'string' ? (body['currentStep'] as string) : '';
+    if (setupVersion === '' || currentStep === '') {
+      throw new DomainError('VALIDATION_FAILED', 'setupVersion 与 currentStep 必填。', { field: 'setupVersion' });
+    }
+    const record = {
+      orgId: ctx.orgId,
+      userId,
+      setupVersion,
+      phase,
+      currentStep,
+      updatedAt: new Date().toISOString(),
+    };
+    await deps.setupRepo.saveUserProgress(record);
+    // 批32 · 跨端契约：写操作审计留痕（个人进度 upsert 与组织级动作同一审计口径）
+    if (deps.auditRepo !== undefined) {
+      await deps.auditRepo.append({
+        auditId: deps.ids.next('AUD'),
+        orgId: ctx.orgId,
+        operator: ctx.operator,
+        objectType: 'setup-user-progress',
+        objectId: `${ctx.orgId}/${userId}`,
+        beforeValue: JSON.stringify({ setupVersion: record.setupVersion }),
+        afterValue: JSON.stringify({ phase: record.phase, currentStep: record.currentStep }),
+        occurredAt: new Date().toISOString(),
+      });
+    }
+    return { started: true, ...record };
+  });
+
+  /**
+   * 批32 · 跨端契约：**首页聚合**（按组织与授权范围）。
+   * 四区块独立错误隔离（一区块挂不拖全页）；统计在分页之前（total / pendingCount 先行）；
+   * 空（total=0）/ 未知（state=error）/ 无权限（整页 401 由守卫；区块动作按授权位）三态区分；
+   * 会话审批是**用户 × 会话私域**——首页只给口径说明，不聚合全组织待办（不得冒充）；
+   * 不依赖 agent 模型位（无模型也能查计划）。
+   */
+  router.get('/api/v1/home', async (ctx) => {
+    type Block<T> = { state: 'ok'; data: T } | { state: 'empty' } | { state: 'error'; message: string };
+    const block = async <T>(fn: () => Promise<T>): Promise<Block<T>> => {
+      try {
+        const data = await fn();
+        return { state: 'ok', data };
+      } catch (error) {
+        return { state: 'error', message: error instanceof DomainError ? error.message : '区块查询失败。' };
+      }
+    };
+    const byStartedDesc = <T extends { startedAt: string }>(rows: readonly T[]): T[] =>
+      [...rows].sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+
+    const runs = await block(async () => {
+      const all = byStartedDesc(await deps.runRepo.listByOrg(ctx.orgId));
+      const latest = all[0];
+      if (latest === undefined) return { state: 'empty' } as { total: number; recent: Record<string, unknown> | null } | { state: 'empty' };
+      return {
+        total: all.length,
+        recent: latest
+          ? {
+              runId: latest.runId,
+              // 生命周期态（stage 是执行阶段枚举；首页口径用换算后的生命周期状态）
+              status: latest.stage,
+              snapshotNo: latest.snapshotNo,
+              parameterVersion: latest.parameterVersion,
+              startedAt: latest.startedAt,
+            }
+          : null,
+      };
+    });
+    const plans = await block(async () => {
+      const all = byStartedDesc(await deps.runRepo.listByOrg(ctx.orgId));
+      const latest = all[0];
+      if (latest === undefined) return { state: 'empty' } as unknown as { total: number; pendingCount: number; items: Record<string, unknown>[] };
+      const orders = await deps.planRepo.listOrders(latest.runId);
+      const pending = orders.filter((o) => o.status === 'suggested' || o.status === 'pending-review');
+      return {
+        total: orders.length,
+        pendingCount: pending.length,
+        items: pending.slice(0, 5).map((o) => ({
+          planId: o.planId,
+          materialCode: o.materialCode,
+          status: o.status,
+          suggestedQty: o.suggestedQty,
+        })),
+      };
+    });
+    const exceptions = await block(async () => {
+      const all = byStartedDesc(await deps.runRepo.listByOrg(ctx.orgId));
+      const latest = all[0];
+      if (latest === undefined) return { state: 'empty' } as unknown as { total: number; items: Record<string, unknown>[] };
+      const issues = await deps.planRepo.listIssues(latest.runId);
+      return {
+        total: issues.length,
+        items: issues.slice(0, 5).map((i) => ({ issueId: i.issueId, severity: i.severity, issueCode: i.issueCode })),
+      };
+    });
+    // 会话审批：审批记录按「用户 × 会话」存取（AgentApprovalRepo.findById/listBySession），
+    // 首页无会话上下文 ⇒ 只给口径，不冒充全组织待办。
+    const approvals: Record<string, unknown> = {
+      state: 'ok',
+      scope: 'session',
+      pending: 0,
+      note: '审批属于具体会话与用户，首页不提供全组织待办聚合。',
+    };
+    return { orgId: ctx.orgId, operator: ctx.operator, blocks: { runs, plans, exceptions, approvals } };
+  });
+
   router.get('/api/v1/setup/progress', async (ctx) => {
     const progress = await ensureProgress(ctx.orgId, ctx.operator);
     return serializeProgress(progress);

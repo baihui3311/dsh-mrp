@@ -2,7 +2,7 @@
  * doc 33 · A-4（doc 36 §A-4）—— 迁移 0020 `run_parameter` 冲销窗口两列与仓储读写验收。
  *
  * 钉住：
- *  ① 只增不改：0020 在链上、版本严格递增、**不增表**（业务表 45 张 = 0025 起，本迁移不增表）、只发两条 ALTER；
+ *  ① 只增不改：0020 在链上、版本严格递增、**不增表**（业务表 46 张 = 0025 起，本迁移不增表）、只发两条 ALTER；
  *  ② 双方言渲染逐字符（整数默认值不带引号）；
  *  ③ 旧参数行 / 不带该列的写入都回填 0 —— 「0/0 = 现行同周桶」这条等值要求的存储侧前提；
  *  ④ 仓储往返：写 14 / 7 读回一致，且 PUT 侧走的 `RunParametersRecord` 形状带得上这两维
@@ -61,7 +61,7 @@ describe('A-4 · 迁移 0020 只增不改', () => {
       expect(migrationChecksum(migration)).toMatch(/^[0-9a-f]{32}$/);
     }
     const connection = openBusiness();
-    expect(connection.listTables().length).toBe(45);
+    expect(connection.listTables().length).toBe(46);
     connection.close();
   });
 

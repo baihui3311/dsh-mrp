@@ -32,6 +32,7 @@ import { migration0025 } from './0025_plan_allocation_source';
 import { migration0026 } from './0026_sales_order_line_field_extension';
 import { migration0028 } from './0028_frozen_run_input';
 import { migration0029 } from './0029_plan_confirmed_qty';
+import { migration0030 } from './0030_setup_user_progress';
 import { migration0027 } from './0027_discharge_document_generation';
 import type { MigrationDefinition } from './types';
 
@@ -79,6 +80,7 @@ export const BUSINESS_MIGRATIONS: readonly MigrationDefinition[] = [
   migration0027,
   migration0028,
   migration0029,
+  migration0030,
 ];
 
 /**

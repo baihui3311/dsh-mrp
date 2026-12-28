@@ -97,10 +97,10 @@ const approval = (overrides: Partial<AgentApprovalRecord> = {}): AgentApprovalRe
 });
 
 describe('item 46 · 迁移 0018 四表与索引（只增不改）', () => {
-  it('业务库 45 张表（0027 起），四张 Agent 表在列；0018 仍在链上（链尾已到 0020，版本号严格递增）', () => {
+  it('业务库 46 张表（0027 起），四张 Agent 表在列；0018 仍在链上（链尾已到 0020，版本号严格递增）', () => {
     const connection = openBusiness();
     const tables = connection.listTables();
-    expect(tables.length).toBe(45);
+    expect(tables.length).toBe(46);
     expect(tables).toEqual([...BUSINESS_TABLE_NAMES].sort());
     for (const name of ['agent_session', 'agent_message', 'agent_tool_call', 'agent_approval']) {
       expect(tables).toContain(name);
@@ -109,7 +109,7 @@ describe('item 46 · 迁移 0018 四表与索引（只增不改）', () => {
     const versions = BUSINESS_MIGRATIONS.map((m) => m.version);
     /**
      * doc 36 · A-1/A-4：0019（bom_line.offset_days）与 0020（run_parameter 冲销窗口两列）
-     * 都是 statements 通道补列、**不增表**，所以本批之前 42 张表的断言不变（0025 起为 45 张，见 doc 53）。
+     * 都是 statements 通道补列、**不增表**，所以本批之前 42 张表的断言不变（0025 起为 46 张，见 doc 53）。
      * 这里从「链尾恰为 0018」改成「链尾 ≥ 0020 且 0018 仍在链上」——
      * 钉住的是「本迁移没被后加的迁移挤掉 / 版本号仍严格递增」，而不是「它必须是最后一支」
      * （后者每次追加迁移都要来改一次，是噪声断言；同口径见 defaultWorkingDaysMigration.test.ts）。

@@ -632,6 +632,20 @@ export function createAdapters(
     async findTaskByIdempotencyKey(orgId, key) {
       return repos.setupTask.findByIdempotencyKey(orgId, key) ?? null;
     },
+  /** 批32 · 跨端契约：引导个人进度（用户 × 组织；0030 伴表） */
+  async getUserProgress(orgId: string, userId: string) {
+    return (await Promise.resolve(repos.setupUserProgress.findByOrgUser(orgId, userId))) ?? null;
+  },
+  async saveUserProgress(record: {
+    orgId: string;
+    userId: string;
+    setupVersion: string;
+    phase: string;
+    currentStep: string;
+    updatedAt: string;
+  }): Promise<void> {
+    repos.setupUserProgress.save(record);
+  },
   };
 
   const auditRepo: AuditRepo = {

@@ -1,5 +1,5 @@
 /**
- * 数据层单测 —— R-10 迁移可执行、**45 张业务表**（30 + instance_registry + erp_adapter_config docs/78 + open_api_token docs/81
+ * 数据层单测 —— R-10 迁移可执行、**46 张业务表**（30 + instance_registry + erp_adapter_config docs/78 + open_api_token docs/81
  * + plan_discharge / erp_outbound_record docs/91 · M2 + ai_suggestion / ai_suggestion_evidence / mcp_call_log docs/96 · M3）、许可 **4 张表独立库**、
  * 唯一约束覆盖「组织 + 编码」、快照表只追加、示例数据按编码去重幂等、
  * 示例数据集可复现 PRD 07 章算例。
@@ -89,10 +89,10 @@ const SAMPLE_TABLES = [
 // 全局默认仍是 5s（不动 vitest.config.ts），纯函数用例继续由默认阈值兜住。
 describe('R-10 迁移与表结构', { timeout: 20_000 }, () => {
   // docs/91 · M2：0013 追加 plan_discharge / erp_outbound_record 两表 → 33 变 35（计数口径同步，非放宽断言）
-  it('业务库建成恰好 45 张表（30 + instance_registry + erp_adapter_config + open_api_token + M2 两表 + M3 三表 + agent 四表 + 0025 占用登记 + doc 88 投放生成链两表，docs/78/81/91/95/105/88）', () => {
+  it('业务库建成恰好 46 张表（30 + instance_registry + erp_adapter_config + open_api_token + M2 两表 + M3 三表 + agent 四表 + 0025 占用登记 + doc 88 投放生成链两表，docs/78/81/91/95/105/88）', () => {
     const connection = openBusiness();
     const tables = connection.listTables();
-    expect(tables.length).toBe(45);
+    expect(tables.length).toBe(46);
     expect(tables).toEqual([...BUSINESS_TABLE_NAMES].sort());
     connection.close();
   });
@@ -123,7 +123,7 @@ describe('R-10 迁移与表结构', { timeout: 20_000 }, () => {
     const second = runMigrations(connection, BUSINESS_MIGRATIONS, { target: 'business' });
     expect(second.applied.length).toBe(0);
     expect(second.skipped.length).toBe(BUSINESS_MIGRATIONS.length);
-    expect(connection.listTables().length).toBe(45);
+    expect(connection.listTables().length).toBe(46);
     connection.close();
   });
 
@@ -139,7 +139,7 @@ describe('R-10 迁移与表结构', { timeout: 20_000 }, () => {
       },
     };
     expect(() => runMigrations(connection, [...BUSINESS_MIGRATIONS, failing], { target: 'business' })).toThrow('boom');
-    expect(connection.listTables().length).toBe(45);
+    expect(connection.listTables().length).toBe(46);
     expect(countOf(connection, 'schema_migrations', 'version = 99')).toBe(0);
     connection.close();
   });
@@ -404,7 +404,7 @@ describe('备份与装配', { timeout: 20_000 }, () => {
   it('createDataLayer 建两个库并暴露仓储', () => {
     const layer = createDataLayer(tempPath('business.db'), tempPath('license.db'));
     const samePath = tempPath('a.db');
-    expect(layer.business.listTables().length).toBe(45);
+    expect(layer.business.listTables().length).toBe(46);
     expect(layer.license.listTables().length).toBe(4);
     expect(layer.materialRepo).toBeDefined();
     expect(layer.planRepo).toBeDefined();
@@ -418,7 +418,7 @@ describe('备份与装配', { timeout: 20_000 }, () => {
  * docs/92 · 第 4 项（用户裁决，18 号 §6④）：M2 落的 11 处物理 DELETE 端点收敛为停用 / 软删。
  * 迁移 0014 只增不改：给 9 张表补 `voided` 列，**不增表**（0014 时业务库仍是 35 张；
  * 0015（docs/96 · M3）追加三表后为 41 张、agent 四表 42 张、
- * 0025（doc 53 · O7b）占用登记 45 张，本用例随迁移链更新期望）。
+ * 0025（doc 53 · O7b）占用登记 46 张，本用例随迁移链更新期望）。
  *
  * 这里钉住三件事，缺一件就会静默失效：
  * ① 双方言都出 DDL（`statements` 通道，`mssql` 侧不能空跑）；
@@ -464,9 +464,9 @@ describe('docs/92 · 第 4 项 停用（软删）列迁移 0014', { timeout: 20_
     expect(VOID_COLUMN_TABLES.map((c) => c.table)).not.toContain('supplier');
   });
 
-  it('0014 只增列不增表：0015 之后业务库 45 张（含 0025），9 张表都有 voided 且缺省 0', () => {
+  it('0014 只增列不增表：0015 之后业务库 46 张（含 0025），9 张表都有 voided 且缺省 0', () => {
     const connection = openBusiness();
-    expect(connection.listTables().length).toBe(45);
+    expect(connection.listTables().length).toBe(46);
     for (const table of TRACK_B) {
       const columns = connection
         .all<{ name: string; dflt_value: unknown }>(`PRAGMA table_info("${table}")`)

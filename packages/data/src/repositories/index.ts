@@ -48,6 +48,7 @@ import {
   AuditLogRepository,
   PurgeRecordRepository,
   SetupProgressRepository,
+  SetupUserProgressRepository,
   SetupTaskRepository,
 } from './setup';
 import {
@@ -92,6 +93,7 @@ export interface BusinessRepositories {
   /** docs/91 · M2：PRD 3.6 ERP 出向回写队列（本轮只落 pending） */
   readonly erpOutboundRecord: ErpOutboundRecordRepository;
   readonly setupProgress: SetupProgressRepository;
+  readonly setupUserProgress: SetupUserProgressRepository;
   readonly setupTask: SetupTaskRepository;
   readonly purgeRecord: PurgeRecordRepository;
   readonly auditLog: AuditLogRepository;
@@ -145,6 +147,7 @@ export function createBusinessRepositories(connection: SqliteConnection): Busine
     planDischarge: new PlanDischargeRepository(connection),
     erpOutboundRecord: new ErpOutboundRecordRepository(connection),
     setupProgress: new SetupProgressRepository(connection),
+    setupUserProgress: new SetupUserProgressRepository(connection),
     setupTask: new SetupTaskRepository(connection),
     purgeRecord: new PurgeRecordRepository(connection),
     auditLog: new AuditLogRepository(connection),

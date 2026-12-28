@@ -246,6 +246,8 @@ describe('docs/97 · M3 · 写端点审计全覆盖（源码机检）', () => {
       'POST /api/v1/agent/sessions',
       'POST /api/v1/agent/sessions/{id}/messages',
       'POST /api/v1/agent/sessions/{sessionId}/approvals/{approvalId}',
+      // 批32 · 跨端契约：引导个人进度写入（用户 × 组织；审计内联留痕）
+      'POST /api/v1/setup/progress/user',
     ]) {
       expect(paths, `写路由清单缺少 ${required}`).toContain(required);
     }
