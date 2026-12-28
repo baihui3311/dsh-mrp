@@ -33,6 +33,7 @@ import {
 } from '@mrp/api-client';
 import { AlertDialog, businessErrorMessage } from '@mrp/ui';
 import { OnboardingWizardDialog } from './OnboardingWizardDialog';
+import { useHomeSummary } from './useHomeSummary';
 // prop-omitted-ok: MrpShell.onOpenSetup 批33 · 任务 1：独立引导页退役——App 不传该 prop，
 // 壳上的引导入口按钮恒 disabled（个人引导改走总览弹窗向导 OnboardingWizardDialog）。
 import { buildOrgContext } from './orgContext';
@@ -420,6 +421,7 @@ function Shell({ editionState }: { readonly editionState: EditionState }) {
    * 现在只有一档 `MrpShell`，助手页作为**路由内容**挂在壳里（`/` 与 `/agent/sessions/:sessionId`），
    * `AgentShell` 退出装配路径（`apps/preview/test/sideWiring.test.ts` 机检 0 绕过）。
    */
+  const homeSummary = useHomeSummary();
   const agentElement = (
     <AgentWorkspace
       agentApi={agentApi}
@@ -433,6 +435,7 @@ function Shell({ editionState }: { readonly editionState: EditionState }) {
       licenseVerify={licenseSnapshot?.verify ?? null}
       timeZone={activeOrgTimeZone}
       onNavigate={(to) => navigate(to)}
+      homeSummary={homeSummary}
       onOpenSession={(sessionId) => navigate(agentSessionPath(sessionId))}
       onNewSession={() => navigate(AGENT_ENTRY_PATH)}
     />
@@ -515,7 +518,13 @@ function Shell({ editionState }: { readonly editionState: EditionState }) {
         {/* 批30 · B-05：列表接 onNavigate（宿主统一走 App 的 navigate 兜底）；录入页从查询串取 lineId */}
         <Route
           path="/demand/orders"
-          element={<MRP11SalesOrders permissions={orgSession?.permissions} onNavigate={(to) => navigate(to)} />}
+          element={
+            <MRP11SalesOrders
+              permissions={orgSession?.permissions}
+              onNavigate={(to) => navigate(to)}
+              orgName={orgContext?.orgName ?? null}
+            />
+          }
         />
         <Route path="/demand/orders/new" element={<OrderEntryRoute permissions={orgSession?.permissions} />} />
         <Route path="/demand/pool" element={<MRP12DemandPool timeZone={activeOrgTimeZone} permissions={orgSession?.permissions} onNavigate={(to) => navigate(to)} />} />

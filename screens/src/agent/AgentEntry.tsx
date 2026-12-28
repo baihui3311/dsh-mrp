@@ -23,6 +23,16 @@ export interface AgentEntryViewProps {
   readonly onRetryTools?: () => void;
   /** 批19/20：概览卡片网格（AssistantOverviewScreen 真实数据卡）挂载于原装屏 below 位 */
   readonly overview?: import('react').ReactNode | null;
+  /** 批35 · 任务 1/2：首页摘要（/api/v1/home 四区块；三态直映射；宿主 useHomeSummary 注入） */
+  readonly homeSummary?: {
+    status: 'loading' | 'ok' | 'error';
+    summary: {
+      runs: { state: string; total?: number; recent?: { mode: string; algorithmVersion: string } | null; message?: string };
+      plans: { state: string; pendingCount?: number };
+      exceptions: { state: string; total?: number };
+    } | null;
+    retry: () => void;
+  } | null;
 }
 
 export function AgentEntryView({
@@ -33,6 +43,7 @@ export function AgentEntryView({
   onSend,
   onRetryTools,
   overview = null,
+  homeSummary = null,
 }: AgentEntryViewProps) {
   const [sendError, setSendError] = useState<string | null>(null);
   return (
@@ -91,6 +102,35 @@ export function AgentEntryView({
           }
         }}
       />
+        {homeSummary !== null ? (
+          <div data-testid="home-summary-strip" style={{ margin: '12px 4px 0' }}>
+            {homeSummary.status === 'loading' ? (
+              <p style={{ margin: 0, color: 'var(--aui-text-muted)', fontSize: 'var(--aui-fs-sm)' }}>首页摘要加载中…</p>
+            ) : homeSummary.status === 'error' ? (
+              <p style={{ margin: 0, color: 'var(--aui-danger)' }}>
+                首页摘要加载失败。
+                <button type="button" data-testid="home-summary-retry" onClick={homeSummary.retry} style={{ marginLeft: 8 }}>
+                  重试
+                </button>
+              </p>
+            ) : (
+              <p style={{ margin: 0, color: 'var(--aui-text-muted)', fontSize: 'var(--aui-fs-sm)' }}>
+                {(() => {
+                  const runs = homeSummary.summary?.runs;
+                  const mode = runs?.state === 'ok' ? runs.recent?.mode : undefined;
+                  const version = runs?.state === 'ok' ? runs.recent?.algorithmVersion : undefined;
+                  const pending = homeSummary.summary?.plans?.state === 'ok' ? homeSummary.summary.plans.pendingCount : undefined;
+                  const exceptions = homeSummary.summary?.exceptions?.state === 'ok' ? homeSummary.summary.exceptions.total : undefined;
+                  const parts: string[] = [];
+                  if (mode !== undefined && version !== undefined) parts.push(`口径：${mode} · ${version}`);
+                  if (pending !== undefined) parts.push(`待处理计划 ${String(pending)} 条`);
+                  if (exceptions !== undefined) parts.push(`例外 ${String(exceptions)} 条`);
+                  return parts.length > 0 ? parts.join(' · ') : '首页摘要就绪。';
+                })()}
+              </p>
+            )}
+          </div>
+        ) : null}
     </>
   );
 }

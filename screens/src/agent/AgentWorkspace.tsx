@@ -67,6 +67,16 @@ export interface AgentWorkspaceProps {
   readonly licenseVerify?: VerifyResult | null;
   readonly timeZone?: string | null;
   readonly onNavigate: (to: string) => void;
+  /** 批35 · 任务 1/2：首页摘要（透传 AgentEntry 的口径副行与三态条） */
+  readonly homeSummary?: {
+    status: 'loading' | 'ok' | 'error';
+    summary: {
+      runs: { state: string; total?: number; recent?: { mode: string; algorithmVersion: string } | null; message?: string };
+      plans: { state: string; pendingCount?: number };
+      exceptions: { state: string; total?: number };
+    } | null;
+    retry: () => void;
+  } | null;
   readonly onOpenSession: (sessionId: string) => void;
   readonly onNewSession: () => void;
 }
@@ -83,6 +93,7 @@ export function AgentWorkspace({
   licenseVerify = null,
   timeZone = null,
   onNavigate,
+  homeSummary = null,
   onOpenSession,
   onNewSession,
 }: AgentWorkspaceProps) {
@@ -443,6 +454,7 @@ export function AgentWorkspace({
           />
         ) : (
           <AgentEntryView
+            homeSummary={homeSummary}
             userName={sessionInfo?.displayName ?? null}
             title={`你好${sessionInfo?.displayName ? `，${sessionInfo.displayName}` : ''}——今天想先弄清楚哪件事？`}
             notice={notice}

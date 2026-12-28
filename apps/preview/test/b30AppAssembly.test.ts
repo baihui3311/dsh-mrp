@@ -30,7 +30,9 @@ describe('批30 · B-05 装配与契约机检', () => {
     expect(app).toMatch(/lineId=\{[^}]*\}\s*\/>/);
     // 列表路由接导航回调（宿主未传时由 App 的 useNavigate 兜底）
     expect(app).toContain('path="/demand/orders"');
-    expect(app).toMatch(/path="\/demand\/orders"\s+element=\{<MRP11SalesOrders[^/]*onNavigate=\{/);
+    // 批34 起：装配多行形态（orgName 注入随批35）——断言放宽到多行并追加 orgName 注入
+    expect(app).toMatch(/path="\/demand\/orders"\s+element=\{\s*<MRP11SalesOrders[\s\S]{0,300}onNavigate=\{/);
+    expect(app).toMatch(/orgName=\{orgContext\?\.orgName \?\? null\}/);
   });
 
   it('③ 列表跳转走内部 navigate（缺 onNavigate 时回退 useNavigate），不再可选链直调', () => {

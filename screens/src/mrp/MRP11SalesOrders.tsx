@@ -81,6 +81,8 @@ export interface MRP11SalesOrdersProps {
   readonly request?: ApiRequester;
   /** 路由导航（SPA）；缺省退化为整页跳转（SSR / 无 Router 上下文的宿主用） */
   readonly onNavigate?: (to: string) => void;
+  /** 批35 · 任务 3：组织全名（容器透传给视图的可聚焦徽标） */
+  readonly orgName?: string | null;
 }
 
 interface OrdersViewProps {
@@ -322,7 +324,7 @@ export function OrderLineFormDialog({
   );
 }
 
-export function MRP11SalesOrders({ permissions, readOnly: readOnlyProp, request, onNavigate }: MRP11SalesOrdersProps = {}) {
+export function MRP11SalesOrders({ permissions, readOnly: readOnlyProp, request, onNavigate, orgName = null }: MRP11SalesOrdersProps = {}) {
   const readOnlyFromContext = useLicenseReadOnly();
   const readOnly = readOnlyProp ?? readOnlyFromContext;
   const requester: ApiRequester = request ?? client;
@@ -442,6 +444,7 @@ export function MRP11SalesOrders({ permissions, readOnly: readOnlyProp, request,
   return (
     <>
       <MRP11SalesOrdersView
+        orgName={orgName}
         state={res}
         canWrite={writable}
         readOnly={readOnly}
