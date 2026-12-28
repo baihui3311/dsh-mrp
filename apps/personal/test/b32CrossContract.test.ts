@@ -174,8 +174,38 @@ describe('批32 · 任务一：首页聚合 API', () => {
       expect(serialized).toContain('status');
       expect(serialized).toContain('snapshotNo');
       expect(serialized).toContain('parameterVersion');
+      // 批34 · 任务 1：双口径展示字段（由算法版本派生：2026.12.3+=净需求·含供应时点；2026.12.2-=毛需求）
+      expect(serialized).toContain('mode');
+      expect(serialized).toContain('algorithmVersion');
+      const runsBlock = blocks!.runs as Json;
+      const runsData = (runsBlock.data ?? {}) as Json;
+      const recentData = (runsData.recent ?? {}) as Json;
+      // 演示库最近运算行是种子预置（algorithm_version = mrp-core-0.1.0）⇒ 按派生规则为「毛需求（旧口径）」
+      expect(String(recentData.mode)).toContain('毛需求');
+      expect(String(recentData.algorithmVersion)).toBe('mrp-core-0.1.0');
       const approvals = blocks!.approvals as Json;
       expect(approvals.scope).toBe('session');
+    } finally {
+      await inst.close();
+    }
+  });
+
+  it('①b 口径派生纯函数：2026.12.3+ = 净需求·含供应时点；2026.12.2- = 毛需求（旧口径）', async () => {
+    const { algoModeOf } = await import('../../../packages/server/src/routes/index');
+    expect(algoModeOf('2026.12.3')).toContain('净需求');
+    expect(algoModeOf('2026.12.4')).toContain('净需求');
+    expect(algoModeOf('2026.12.2')).toContain('毛需求');
+    expect(algoModeOf('mrp-core-0.1.0')).toContain('毛需求');
+    const inst = await startInstance();
+    try {
+      const token = await login(inst.base, 'b32-admin');
+      const res = await call(inst, 'GET', '/api/v1/home', token);
+      const runs = ((res.json as Json).blocks as Json).runs as Json;
+      const recent = ((runs.data ?? {}) as Json).recent as Json | null;
+      if (recent !== null) {
+        // 端到端：回包的 mode 与 algorithmVersion 恒成对（同一派生源）
+        expect(String(recent.mode)).toBe(algoModeOf(String(recent.algorithmVersion)));
+      }
     } finally {
       await inst.close();
     }

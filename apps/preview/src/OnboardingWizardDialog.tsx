@@ -17,10 +17,16 @@ import { useEffect, useState } from 'react';
 import { Dialog } from '@mrp/ui';
 
 /** PRD §5.1：每页一图一动作（插画占位 = 线框图示；动作 = 单一主按钮） */
-const PAGES: readonly { title: string; body: string; action: string }[] = [
-  { title: '欢迎来到茂佳 MRP', body: '三步把组织跑起来：就绪检查 → 装入演示数据 → 第一轮运算。', action: '下一步' },
-  { title: '就绪检查', body: '确认组织、用户与许可就绪。组织就绪状态由系统单独判定，不因浏览介绍而变化。', action: '下一步' },
-  { title: '演示数据（可选）', body: '可在引导里装入演示数据体验全链路；正式账套不受影响。', action: '开始使用' },
+/** 批34 · 任务 5：每页一图（几何 SVG data-URI 占位；结构支持替换为正式插画资源——图片资源挂账） */
+const svg = (label: string): string =>
+  `data:image/svg+xml;utf8,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="336" height="192"><rect width="336" height="192" rx="20" fill="#f3f4f6"/><circle cx="60" cy="96" r="28" fill="#dbeafe"/><rect x="120" y="60" width="180" height="16" rx="8" fill="#bfdbfe"/><rect x="120" y="92" width="140" height="16" rx="8" fill="#e5e7eb"/><rect x="120" y="124" width="160" height="16" rx="8" fill="#e5e7eb"/><text x="30" y="180" font-size="14" fill="#6b7280">${label}</text></svg>`,
+  )}`;
+
+const PAGES: readonly { title: string; body: string; action: string; illustration: string }[] = [
+  { title: '欢迎来到茂佳 MRP', illustration: svg('引导第 1 页'), body: '三步把组织跑起来：就绪检查 → 装入演示数据 → 第一轮运算。', action: '下一步' },
+  { title: '就绪检查', illustration: svg('引导第 2 页'), body: '确认组织、用户与许可就绪。组织就绪状态由系统单独判定，不因浏览介绍而变化。', action: '下一步' },
+  { title: '演示数据（可选）', illustration: svg('引导第 3 页'), body: '可在引导里装入演示数据体验全链路；正式账套不受影响。', action: '开始使用' },
 ];
 
 const SESSION_STORAGE_KEY = 'mrp.session.token';
@@ -85,22 +91,14 @@ export function OnboardingWizardDialog({ onClose }: OnboardingWizardDialogProps)
       }}
     >
       <div style={{ display: 'grid', justifyItems: 'center', gap: 'var(--aui-space-4, 16px)', padding: '8px 4px' }}>
-        {/* 插画占位：PRD §5.1 每页一图（线框示意；正式插画随视觉第二轮补） */}
-        <div
-          aria-hidden="true"
-          style={{
-            width: 168,
-            height: 96,
-            borderRadius: 10,
-            border: '1px solid var(--aui-border, #e5e7eb)',
-            display: 'grid',
-            placeItems: 'center',
-            color: 'var(--aui-text-muted, #6b7280)',
-            fontSize: 'var(--aui-fs-sm, 13px)',
-          }}
-        >
-          插画 · {String(page + 1)}/{String(PAGES.length)}
-        </div>
+        {/* 批34 · 任务 5：每页一图（img 结构支持替换为正式插画资源；图片资源挂账） */}
+        <img
+          src={page_.illustration}
+          alt={`引导插画 ${String(page + 1)}/${String(PAGES.length)}`}
+          width={336}
+          height={192}
+          style={{ borderRadius: 10 }}
+        />
         <p style={{ margin: 0, color: 'var(--aui-text, #111827)', fontSize: 'var(--aui-fs-md, 14px)' }}>{page_.body}</p>
         <button
           type="button"

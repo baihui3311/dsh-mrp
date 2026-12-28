@@ -95,6 +95,8 @@ interface OrdersViewProps {
   readonly onOpenStop: (row: OrderLineRow) => void;
   /** doc 88 · UX 快赢批：CSV 导出（当前过滤结果） */
   readonly onExportCsv?: () => void;
+  /** 批34 · 任务 4③：组织全名（容器注入；缺省显示「当前组织」）——可聚焦查看全名 */
+  readonly orgName?: string | null;
   /** doc 88 · UX 快赢批：批量关闭（仅已审核行，宿主端逐行 :close + 审计）——确认弹窗由容器负责 */
   readonly onBulkClose?: (rows: readonly OrderLineRow[]) => void;
   /** doc 88 · UX 快赢批：批量审核（仅草稿行，PUT status=approved）——确认弹窗由容器负责 */
@@ -106,6 +108,7 @@ interface OrdersViewProps {
 export function MRP11SalesOrdersView({
   state,
   canWrite: writable,
+  orgName = null,
   readOnly = false,
   materials,
   notice,
@@ -131,6 +134,12 @@ export function MRP11SalesOrdersView({
   return (
     <div className="mrp-page">
       <PageHeader title="销售订单" />
+      <p className="text-muted" style={{ margin: '0 0 8px', fontSize: 'var(--aui-fs-sm, 13px)', color: 'var(--aui-text-muted)' }}>
+        组织：
+        <span tabIndex={0} title={orgName ?? '当前组织'} style={{ cursor: 'default', textDecoration: 'underline dotted' }}>
+          {orgName ?? '当前组织'}
+        </span>
+      </p>
       <Card>
         <CardHeader
           title="订单行"
@@ -164,7 +173,8 @@ export function MRP11SalesOrdersView({
           <DataState state={state} hasData={(d) => d.items.length > 0} emptyTitle="暂无销售订单" emptyText="当前组织没有销售订单行。">
             {(data) => (
               <DataTable
-                title="订单行"
+                title=""
+                // 批34 · 任务 4①：单表题——卡题「订单行」已是唯一标题；内层题留空（title 必填但空串不渲染表头）
                 editable={false}
                 tagTones={{ 草稿: 'gray', 已审核: 'green', 已关闭: 'amber' }}
                 columns={columns}

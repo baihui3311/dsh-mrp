@@ -65,6 +65,7 @@ import {
   type PlanAllocationDeps,
 } from '../../../core/src/application/usecases/planAllocationSources';
 import type {
+
   AgentApprovalRepo,
   AgentSessionRepo,
   AgentMessageRepo,
@@ -92,6 +93,19 @@ import type {
   VerifyResult,
 } from '@mrp/core';
 
+
+/**
+ * 批34 · 任务 1：**运算口径展示字段**（由算法版本派生；任务书口径）——
+ * 2026.12.3+ = 净需求 · 含供应时点；2026.12.2 及以前 = 毛需求（旧口径）。
+ */
+export function algoModeOf(algorithmVersion: string): string {
+  // 版本形态守卫：非「YYYY.MM.PP」形态（如演示库预置行 mrp-core-0.1.0）一律旧口径——
+  // 字符串字典序对非数字版本会误判（'m' > '2'）
+  if (/^\d{4}\.\d+\.\d+$/.test(algorithmVersion) && algorithmVersion >= '2026.12.3') {
+    return '净需求 · 含供应时点';
+  }
+  return '毛需求（旧口径）';
+}
 export interface ServerDeps {
   readonly materialRepo: MaterialRepo;
   readonly bomRepo: BomRepo;
@@ -448,6 +462,9 @@ export function buildRouter(deps: ServerDeps): Router {
               snapshotNo: latest.snapshotNo,
               parameterVersion: latest.parameterVersion,
               startedAt: latest.startedAt,
+              // 批34 · 任务 1：**双口径展示字段**——由算法版本派生（任务书口径）
+              mode: algoModeOf(latest.algorithmVersion),
+              algorithmVersion: latest.algorithmVersion,
             }
           : null,
       };
