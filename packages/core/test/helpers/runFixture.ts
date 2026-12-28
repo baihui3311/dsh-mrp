@@ -473,6 +473,13 @@ export function createFixture() {
     async saveOrderLine(line) {
       orders.set(line.lineId, { ...line });
     },
+    /** 批31 · P1-6：按「组织 + 单号 + 行号」查行（含 voided 占号行） */
+    async findByOrderAndLineNo(orgId, orderNo, lineNo) {
+      const found = [...orders.values()].find(
+        (o) => o.orgId === orgId && o.orderNo === orderNo && o.lineNo === lineNo,
+      );
+      return found ?? null;
+    },
     /* A-15 假件补齐端口形状；docs/92 · 第 4 项改名 `void*`（停用 / 软删）。**本用例不走停用通道** →
        0 行 / 0 计数（item 6 · Q2：`voidForecastBatch` 返回批次停用行数 + 连带 / 保留计数） */
     async forecastBatchVoidImpact() {

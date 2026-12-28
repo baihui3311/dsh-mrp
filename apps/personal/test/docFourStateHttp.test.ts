@@ -265,3 +265,89 @@ describe('doc 93 · MF-1/② 投放生成链四态流转（真实 HTTP + 真实 
     }
   });
 });
+
+/* ───────────── 批31 · P1-5：撤销与实绩（采购确认 vs 生产完工语义分离；先写失败基线） ───────────── */
+describe('批31 · P1-5 撤销与实绩', () => {
+  it('①②③④ 采购确认（数量确认）与生产完工（实绩）分离：超额拒绝、撤销保留实绩、审计留痕', async () => {
+    const inst = await startInstance();
+    try {
+      const token = await login(inst.base, 'd93-admin');
+      // 与 ① 同一套准备：示例库计划行全是 suggested ⇒ 各走 :submit → :confirm → :release
+      const plans = inst.database.all<{ plan_id: string; status: string; plan_type: string; suggested_qty: number }>(
+        'SELECT plan_id, status, plan_type, suggested_qty FROM plan_order WHERE voided = 0 ORDER BY plan_id',
+        [],
+      );
+      const purchasePlan = plans.find((p) => p.plan_type === 'purchase' && Number(p.suggested_qty) > 0);
+      const selfMadePlan = plans.find((p) => p.plan_type === 'self-made' && Number(p.suggested_qty) > 0);
+      expect(purchasePlan, '示例库需有可投放采购行').toBeDefined();
+      expect(selfMadePlan, '示例库需有可投放自制行').toBeDefined();
+      for (const target of [purchasePlan!, selfMadePlan!]) {
+        for (const action of ['submit', 'confirm']) {
+          const step = await call(inst, 'POST', `/api/v1/plans/${target.plan_id}:${action}`, token, {});
+          expect(step.status, `${action}: ${JSON.stringify(step.json)}`).toBe(200);
+        }
+        const rel = await call(inst, 'POST', `/api/v1/plans/${target.plan_id}:release`, token, {});
+        expect(rel.status, JSON.stringify(rel.json)).toBe(200);
+      }
+
+      const req = inst.database.get<{ req_id: string; qty: number }>(
+        `SELECT req_id, qty FROM purchase_requisition ORDER BY created_at DESC LIMIT 1`,
+      )!;
+      const mo = inst.database.get<{ mo_id: string; qty: number }>(
+        `SELECT mo_id, qty FROM production_order ORDER BY created_at DESC LIMIT 1`,
+      )!;
+
+      // ② 超额执行拒绝：采购确认 > 申请数量；生产完工 > 订单数量
+      const reqOver = await call(inst, 'POST', `/api/v1/demand/requisitions/${req.req_id}:confirm`, token, {
+        confirmedQty: req.qty + 1,
+      });
+      expect([400, 409]).toContain(reqOver.status);
+      const moOver = await call(inst, 'POST', `/api/v1/production-orders/${mo.mo_id}:confirm`, token, {
+        completedQty: mo.qty + 1,
+      });
+      expect([400, 409]).toContain(moOver.status);
+
+      // ① 部分执行（采购确认 60% 数量）→ 撤销 → 实绩保留
+      const partial = Math.max(1, Math.floor(req.qty / 2));
+      const reqConfirm = await call(inst, 'POST', `/api/v1/demand/requisitions/${req.req_id}:confirm`, token, {
+        confirmedQty: partial,
+      });
+      expect(reqConfirm.status, JSON.stringify(reqConfirm.json)).toBe(200);
+      // 生产：全部完工（缺省 = 全量）
+      const moConfirm = await call(inst, 'POST', `/api/v1/production-orders/${mo.mo_id}:confirm`, token, {});
+      expect(moConfirm.status, JSON.stringify(moConfirm.json)).toBe(200);
+
+      // 撤销两类单据（cancel：任意非终态可作废）
+      const reqCancel = await call(inst, 'POST', `/api/v1/demand/requisitions/${req.req_id}:cancel`, token, {
+        reason: '批31 部分执行后撤销',
+      });
+      expect(reqCancel.status, JSON.stringify(reqCancel.json)).toBe(200);
+      const moCancel = await call(inst, 'POST', `/api/v1/production-orders/${mo.mo_id}:cancel`, token, {
+        reason: '批31 全部完工后撤销',
+      });
+      expect(moCancel.status, JSON.stringify(moCancel.json)).toBe(200);
+
+      // ③ 实际执行记录保留（撤销不抹实绩）
+      const reqRow = inst.database.get<{ status: string; confirmed_qty: number }>(
+        `SELECT status, confirmed_qty FROM purchase_requisition WHERE req_id = ?`, [req.req_id],
+      )!;
+      expect(reqRow.status).toBe('cancelled');
+      expect(reqRow.confirmed_qty).toBe(partial);
+      const moRow = inst.database.get<{ status: string; completed_qty: number }>(
+        `SELECT status, completed_qty FROM production_order WHERE mo_id = ?`, [mo.mo_id],
+      )!;
+      expect(moRow.status).toBe('cancelled');
+      expect(moRow.completed_qty).toBe(mo.qty);
+
+      // ④ 审计留痕：实绩进 before/after
+      const audits = inst.database.all<{ object_type: string; object_id: string; after_value: string }>(
+        `SELECT object_type, object_id, after_value FROM audit_log WHERE object_id IN (?, ?) ORDER BY rowid`,
+        [req.req_id, mo.mo_id],
+      );
+      expect(audits.some((a) => a.after_value.includes('"confirmedQty"'))).toBe(true);
+      expect(audits.some((a) => a.after_value.includes('"completedQty"'))).toBe(true);
+    } finally {
+      await inst.close();
+    }
+  });
+});

@@ -1004,6 +1004,41 @@ export function registerBusinessWrites(router: Router, deps: BusinessWriteDeps):
 
   /* ═════════ MRP-11 · 销售订单行（PRD 8.4.7 / 5.3.3 冲销排序） ═════════ */
 
+  /**
+   * 批31 · P1-6：销售**单头一致性**校验（POST / PUT 写入点共用一份）：
+   *  ① 组织内**同号异行可录**（多行同单号合法，行号区分）；
+   *  ② 同号**不同客户拒绝**（单头客户是单据级属性，同号异客户=拆散一张订单）；
+   *  ③ **完全重复行拒绝**（同组织 + 同单号 + 同行号，**含 voided 作废行**——占号保留，
+   *     新单不复用作废号；勿照搬 0016 日历例外的「有效行唯一」策略，语义不同）。
+   */
+  async function assertOrderHeadConsistency(
+    deps: BusinessWriteDeps,
+    ctx: RequestContext,
+    line: SalesOrderLine,
+    editingLineId: string | null,
+  ): Promise<void> {
+    const duplicate = await deps.demandRepo.findByOrderAndLineNo(ctx.orgId, line.orderNo, line.lineNo);
+    if (duplicate !== null && duplicate !== undefined && duplicate.lineId !== editingLineId) {
+      const voidedMark = (duplicate as { voided?: boolean }).voided === true;
+      throw new DomainError(
+        'CONFLICT',
+        `销售订单 ${line.orderNo} 行 ${String(line.lineNo)} 已存在${voidedMark ? '（原行已作废，单号保留不复用）' : ''}；同一单号同一行号不得重复录入。`,
+        { field: 'lineNo', orderNo: line.orderNo, lineNo: line.lineNo },
+      );
+    }
+    const sameOrder = (await deps.demandRepo.listOrders(ctx.orgId)).filter(
+      (row) => row.orderNo === line.orderNo && row.lineId !== line.lineId,
+    );
+    const otherCustomer = sameOrder.find((row) => row.customerId !== line.customerId);
+    if (otherCustomer !== undefined) {
+      throw new DomainError(
+        'CONFLICT',
+        `销售订单 ${line.orderNo} 已存在归属客户 ${otherCustomer.customerId} 的行；同一单号下所有行必须同一客户（单头一致性）。`,
+        { field: 'customerId', orderNo: line.orderNo, customerId: line.customerId },
+      );
+    }
+  }
+
   router.post('/api/v1/demand/orders/lines', (ctx) =>
     write(
       ctx,
@@ -1027,6 +1062,7 @@ export function registerBusinessWrites(router: Router, deps: BusinessWriteDeps):
           body['orderNo'] = `${prefix}${String(maxSeq + 1).padStart(4, '0')}`;
         }
         const line = await parseOrderLine(deps, ctx, deps.ids.next('SOL'), null);
+        await assertOrderHeadConsistency(deps, ctx, line, null);
         await deps.demandRepo.saveOrderLine(line);
         return line;
       },
@@ -1056,6 +1092,7 @@ export function registerBusinessWrites(router: Router, deps: BusinessWriteDeps):
         if (!existing) throw new DomainError('NOT_FOUND', `销售订单行 ${lineId} 不存在或不属于当前组织。`, { lineId });
         before = existing;
         const next = await parseOrderLine(deps, ctx, lineId, existing);
+        await assertOrderHeadConsistency(deps, ctx, next, lineId);
         await deps.demandRepo.saveOrderLine(next);
         return next;
       },

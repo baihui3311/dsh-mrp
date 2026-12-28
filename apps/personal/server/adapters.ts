@@ -194,6 +194,10 @@ export function createAdapters(
     async listOrders(orgId): Promise<SalesOrderLine[]> {
       return repos.salesOrderLine.listByOrg(orgId);
     },
+    /** 批31 · P1-6：按「组织 + 单号 + 行号」查行（含 voided 占号行） */
+    async findByOrderAndLineNo(orgId, orderNo, lineNo) {
+      return repos.salesOrderLine.findByOrderAndLineNo(orgId, orderNo, lineNo) ?? null;
+    },
     async listForecasts(orgId): Promise<ForecastLine[]> {
       return repos.forecastLine.listByOrg(orgId);
     },

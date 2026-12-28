@@ -434,6 +434,8 @@ function makeDeps(store: Store): BusinessWriteDeps {
       },
     },
     demandRepo: {
+      /** 批31 · P1-6：本文件用例不走单头一致性，落 no-op */
+      findByOrderAndLineNo: async () => null,
       async listOrders() {
         return visible(store.orderLines, 'lineId', store.voided.orderLines);
       },

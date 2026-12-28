@@ -1496,9 +1496,25 @@ export function buildRouter(deps: ServerDeps): Router {
       if (action === 'cancel' && cancelReason === '') {
         throw new DomainError('VALIDATION_FAILED', `${label[action]}必须给原因（reason 必填）。`, { field: 'reason' });
       }
-      const confirmedQty = action === 'confirm' && typeof body['confirmedQty'] === 'number'
-        ? (body['confirmedQty'] as number)
-        : row.qty;
+      let confirmedQty = row.qty;
+      if (action === 'confirm') {
+        // 批31 · P1-5：数量确认闸——确认数量必须为正且**不超过申请数量**（超额执行拒绝）；
+        // 缺省 = 全量确认。部分确认允许（部分执行场景），撤销（cancel）不动 confirmed_qty——实绩保留。
+        if (typeof body['confirmedQty'] === 'number') {
+          const requested = body['confirmedQty'] as number;
+          if (!Number.isFinite(requested) || requested <= 0) {
+            throw new DomainError('VALIDATION_FAILED', `确认数量必须为正数（收到 ${String(requested)}）。`, { field: 'confirmedQty' });
+          }
+          if (requested > row.qty) {
+            throw new DomainError(
+              'VALIDATION_FAILED',
+              `确认数量 ${String(requested)} 超过申请数量 ${String(row.qty)}（超额执行拒绝）。`,
+              { field: 'confirmedQty', confirmedQty: requested, qty: row.qty },
+            );
+          }
+          confirmedQty = requested;
+        }
+      }
       // doc 91-①：取消原因落库（note 列承载用户输入）并进审计 afterValue——用户输入不丢
       const reason = cancelReason;
       // doc 91-①：状态流转 + 审计**同一事务**（审计 append await，rejection 不丢；失败整体回滚）
@@ -1529,16 +1545,47 @@ export function buildRouter(deps: ServerDeps): Router {
         { field: 'status', status: row.status },
       );
     }
+    let completedQty: number | null = null;
+    if (action === 'confirm') {
+      // 批31 · P1-5：生产订单「确认」= **完工实绩登记**（completed_qty；与采购的数量确认语义分离）。
+      // 缺省 = 全部完工；必须为正且不超过订单数量（超额完工拒绝）。
+      // 撤销（cancel）不动 completed_qty——实绩记录保留（撤销不抹历史）。
+      if (typeof body['completedQty'] === 'number') {
+        const requested = body['completedQty'] as number;
+        if (!Number.isFinite(requested) || requested <= 0) {
+          throw new DomainError('VALIDATION_FAILED', `完工数量必须为正数（收到 ${String(requested)}）。`, { field: 'completedQty' });
+        }
+        if (requested > row.qty) {
+          throw new DomainError(
+            'VALIDATION_FAILED',
+            `完工数量 ${String(requested)} 超过订单数量 ${String(row.qty)}（超额完工拒绝）。`,
+            { field: 'completedQty', completedQty: requested, qty: row.qty },
+          );
+        }
+        completedQty = requested;
+      } else {
+        completedQty = row.qty;
+      }
+    }
     // doc 91-①：状态流转 + 审计同一事务（await，rejection 不丢；失败整体回滚）
     await deps.unitOfWork.transaction(async () => {
-      const changes = deps.docRepo!.productionOrders.updateStatus(docId, orgId, toStatus[action]);
+      const changes = deps.docRepo!.productionOrders.updateStatus(
+        docId,
+        orgId,
+        toStatus[action],
+        action === 'confirm' ? completedQty : undefined,
+      );
       if (changes === 0) throw new DomainError('NOT_FOUND', `生产订单 ${docId} 更新 0 行。`, { field: 'moId' });
       if (deps.auditRepo !== undefined) {
         await deps.auditRepo.append({
           auditId: deps.ids.next('AUD'), orgId, operator,
           objectType: 'production-order', objectId: docId,
           beforeValue: JSON.stringify({ status: row.status }),
-          afterValue: JSON.stringify({ status: toStatus[action], action }),
+          afterValue: JSON.stringify({
+            status: toStatus[action],
+            action,
+            ...(completedQty === null ? {} : { completedQty }),
+          }),
           occurredAt: new Date().toISOString(),
         });
       }

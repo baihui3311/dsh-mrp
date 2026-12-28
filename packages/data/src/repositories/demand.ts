@@ -213,6 +213,15 @@ export class SalesOrderLineRepository extends BaseRepository {
     return row ? mapSalesOrderLine(row) : undefined;
   }
 
+  /** 批31 · P1-6：按「组织 + 单号 + 行号」查行（**含 voided**——作废行占号，新单不复用作废号） */
+  findByOrderAndLineNo(orgId: string, orderNo: string, lineNo: number): SalesOrderLine | undefined {
+    const row = this.selectOne(
+      `SELECT * FROM sales_order_line WHERE organization_id = ? AND order_no = ? AND line_no = ?`,
+      [orgId, orderNo, lineNo],
+    );
+    return row ? mapSalesOrderLine(row) : undefined;
+  }
+
   listByOrg(orgId: string, options: { status?: SalesOrderStatus } = {}): SalesOrderLine[] {
     const conditions = ['organization_id = ?', 'voided = 0'];
     const params: SqlParam[] = [orgId];

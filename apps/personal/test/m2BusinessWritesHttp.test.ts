@@ -935,3 +935,58 @@ describe('批30 · B-05 · 单行读取契约 GET /api/v1/demand/orders/lines/{l
     }
   });
 });
+
+/* ───────────── 批31 · P1-6：销售单头一致性（先写失败基线） ───────────── */
+describe('批31 · P1-6 销售单头一致性', () => {
+  it('① 同号异行可录（同客户）；② 同号不同客户拒绝；③ 完全重复行拒绝；④ 作废行占号保留（不复用）', async () => {
+    const inst = await startInstance();
+    try {
+      const token = await login(inst.base, 'admin');
+      const post = async (path: string, body: Record<string, unknown>): Promise<{ status: number; json: Record<string, unknown> | null }> =>
+        call(inst.base, 'POST', path, token, body);
+      const mat = await (async () => {
+        const res = await post('/api/v1/master/materials', {
+          code: 'MAT-P16', name: '单头一致性物料', materialType: 'purchased', acquisition: 'purchase',
+          baseUnit: 'PC', safetyStock: 0, minOrderQty: 0, packMultiple: 0, fixedLot: 0,
+        });
+        return String(res.json?.materialId ?? '');
+      })();
+      const cusA = String((await post('/api/v1/master/partners/customers', { code: 'CUS-P16A', name: '客户甲' })).json?.customerId ?? '');
+      const cusB = String((await post('/api/v1/master/partners/customers', { code: 'CUS-P16B', name: '客户乙' })).json?.customerId ?? '');
+      expect(mat).not.toBe('');
+      expect(cusA).not.toBe('');
+      expect(cusB).not.toBe('');
+
+      const line = (lineNo: number, customerId: string) => post('/api/v1/demand/orders/lines', {
+        materialId: mat, customerId, qty: 5, orderNo: 'SO-P16', lineNo,
+        deliveryDate: '2026-12-31', orderDate: '2026-12-20',
+      });
+
+      // ① 同号异行可录（同客户、lineNo 不同）
+      const first = await line(1, cusA);
+      expect(first.status, JSON.stringify(first.json)).toBe(200);
+      const second = await line(2, cusA);
+      expect(second.status, JSON.stringify(second.json)).toBe(200);
+
+      // ② 同号不同客户拒绝
+      const diffCustomer = await line(3, cusB);
+      expect([400, 409]).toContain(diffCustomer.status);
+
+      // ③ 完全重复行拒绝（同号同行同物料——结构化拒绝，不是裸 500）
+      const dup = await post('/api/v1/demand/orders/lines', {
+        materialId: mat, customerId: cusA, qty: 5, orderNo: 'SO-P16', lineNo: 1,
+        deliveryDate: '2026-12-31', orderDate: '2026-12-20',
+      });
+      expect([400, 409]).toContain(dup.status);
+
+      // ④ 作废行占号保留：作废 line 1 后同号同行重录被拒（不复用作废号）
+      const lineId1 = String(first.json?.lineId ?? '');
+      const voided = await call(inst.base, 'DELETE', `/api/v1/demand/orders/lines/${lineId1}`, token);
+      expect(voided.status, voided.json ? JSON.stringify(voided.json) : '').toBe(200);
+      const reuse = await line(1, cusA);
+      expect([400, 409]).toContain(reuse.status);
+    } finally {
+      await inst.close();
+    }
+  });
+});

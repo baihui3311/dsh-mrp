@@ -142,6 +142,12 @@ export interface DemandRepo {
   findForecastBatch(orgId: string, batchId: string): Promise<ForecastBatch | null>;
   findForecastLine(orgId: string, lineId: string): Promise<ForecastLine | null>;
   findOrderLine(orgId: string, lineId: string): Promise<SalesOrderLine | null>;
+  /**
+   * 批31 · P1-6：按「组织 + 单号 + 行号」查行——**含 voided 作废行**（占号语义：
+   * 作废行仍占用 (org, order_no, line_no) 唯一索引，新单不复用作废号；
+   * 勿照搬 0016 日历例外的「有效行唯一」策略——这里唯一范围就是三列，与有效与否无关）。
+   */
+  findByOrderAndLineNo(orgId: string, orderNo: string, lineNo: number): Promise<SalesOrderLine | null>;
   saveForecastBatch(batch: ForecastBatch): Promise<void>;
   saveForecastLine(line: ForecastLine): Promise<void>;
   saveOrderLine(line: SalesOrderLine): Promise<void>;
@@ -694,7 +700,12 @@ export interface DischargeDocRepo {
     append(row: ProductionOrderRecord): void;
     listByOrg(orgId: string, filter?: { status?: DischargeDocStatus }): ProductionOrderRecord[];
     findById(moId: string, orgId: string): ProductionOrderRecord | undefined;
-    updateStatus(moId: string, orgId: string, status: DischargeDocStatus): number;
+    /**
+     * 批31 · P1-5：生产订单**完工实绩**登记（completed_qty；与采购确认数量语义分离——
+     * 采购确认 = 数量确认 confirmed_qty，生产确认 = 完工实绩 completed_qty）。
+     * 缺省（undefined）= 不改动既有实绩列。
+     */
+    updateStatus(moId: string, orgId: string, status: DischargeDocStatus, completedQty?: number | null): number;
   };
 }
 

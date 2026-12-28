@@ -147,10 +147,11 @@ export class ProductionOrderRepository extends BaseRepository {
     return row ? mapMo(row) : undefined;
   }
 
-  updateStatus(moId: string, orgId: string, status: DischargeDocStatus): number {
+  /** 批31 · P1-5：completedQty 给出时**登记完工实绩**（撤销不动实绩列——历史实绩保留） */
+  updateStatus(moId: string, orgId: string, status: DischargeDocStatus, completedQty?: number | null): number {
     return this.connection.run(
-      `UPDATE production_order SET status = ? WHERE mo_id = ? AND organization_id = ?`,
-      [status, moId, orgId],
+      `UPDATE production_order SET status = ?, completed_qty = COALESCE(?, completed_qty) WHERE mo_id = ? AND organization_id = ?`,
+      [status, completedQty === undefined ? null : completedQty, moId, orgId],
     ).changes;
   }
 }
