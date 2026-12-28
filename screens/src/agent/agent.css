@@ -942,7 +942,7 @@
 /* ── 批18（doc 110）：概览面板 —— KevinUI 总览页 assistant-overview 形态逐字对齐 ──
  * 权威取证（展示站 assistant-overview 内嵌 CSS）：4 列网格 gap 8px、卡片 padding 10px 12px、
  * head 12px·500·16px、heat 色阶 color-mix 22/45/70/100%（蓝系）、foot 11.5px tabular-nums。
- * 字体全部消费批17 令牌（--aui-fs-*/--aui-lh-*/--aui-weight-*），零硬编码字号/字重/行高。 */
+ * 字体全部消费批17 令牌（--aui-fs-* 系列、--aui-lh-* 系列、--aui-weight-* 系列），零硬编码字号/字重/行高。 */
 .ui-ov {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
