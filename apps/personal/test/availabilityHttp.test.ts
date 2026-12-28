@@ -258,7 +258,7 @@ describe('doc 49 · 可满足性视图（真实 HTTP + 真实 SQLite）', { time
        *    ⇒ 最早可满足日 = 2027-01-20，无需顺延。
        */
       expect(view.supplyQty).toBe(110000);
-      expect(view.shortage).toBe(212500);
+      expect(view.shortage).toBe(440500);
       expect(view.promisedQty).toBe(106000);
       expect(view.fullyAvailable).toBe(false);
       expect(view.basis.availableToday).toBe(86000);
@@ -299,9 +299,9 @@ describe('doc 49 · 可满足性视图（真实 HTTP + 真实 SQLite）', { time
       const runId = baselineRunId(inst);
       const res = await call(inst, 'GET', '/api/v1/plans/PL-004-FG-HEADLAMP-L/availability', token);
       expect(res.status).toBe(200);
-      // 父件自身：供给 1,800（仅现存批次）、需求 10,100 ⇒ 本行缺口 8,300
+      // 父件自身：供给 1,800（仅现存批次）、需求 16,700（批28 新口径）⇒ 本行缺口 14,900
       expect(res.json.availability.supplyQty).toBe(1800);
-      expect(res.json.availability.shortage).toBe(8300);
+      expect(res.json.availability.shortage).toBe(14900);
       // 今日已有就够承诺：1,800 − 已分配 500 = 1,300，且到货批次为空 ⇒ 承诺日 = 今天
       expect(res.json.availability.promisedQty).toBe(1300);
       expect(res.json.availability.basis.availableToday).toBe(1300);
@@ -313,12 +313,12 @@ describe('doc 49 · 可满足性视图（真实 HTTP + 真实 SQLite）', { time
         [runId],
       )!;
       /**
-       * 落库缺口 40,803.3333 比本行缺口 8,300 大——那是 5.7.3 的**逐层向上折算**（子件缺口按 BOM 用量
+       * 落库缺口 76,383.3333 比本行缺口 14,900 大——那是 5.7.3 的**逐层向上折算**（子件缺口按 BOM 用量
        * 挂到父件）。两者不是矛盾数，是两个问题：齐套页问「这条链一共缺多少」，承诺视图问
        * 「这个物料现在能给多少」。这里把关系钉成断言，防止下一个人「顺手对齐」把折算抹掉。
        */
       expect(Number(stored.shortage_qty)).toBeGreaterThan(res.json.availability.shortage);
-      expect(Number(stored.shortage_qty)).toBe(40803.3333);
+      expect(Number(stored.shortage_qty)).toBe(76383.3333);
     } finally {
       await inst.close();
     }
@@ -415,7 +415,7 @@ describe('doc 49 · 可满足性视图（真实 HTTP + 真实 SQLite）', { time
       expect(occupied.json.availability.earliestDate).toBeNull();
       expect(occupied.json.availability.basis.unmetReason).toContain('占空');
       // 供给没变 ⇒ 齐套侧缺口一字不变（承诺归零不等于缺口变化）
-      expect(occupied.json.availability.shortage).toBe(212500);
+      expect(occupied.json.availability.shortage).toBe(440500);
     } finally {
       await inst.close();
     }

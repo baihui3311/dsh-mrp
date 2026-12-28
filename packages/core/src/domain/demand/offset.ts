@@ -1,10 +1,30 @@
 /**
  * 毛需求归集与冲销 —— PRD 7.1（V2.9 起含**冲销窗口**，doc 33 · A-4 / 差距 G-1）。
  *
- * 毛需求 = 未冲销订单剩余 + 未冲销预测剩余 + 上游展开贡献量。
+ * 毛需求 = 订单全额（实需求，不因消耗预测而减少）+ 未被消耗的预测剩余 + 上游展开贡献量。
  * 冲销规则：同物料内，销售订单按交付日期排序，预测按「距订单周桶近的桶优先、
- * 同桶内先 ERP 后 Excel、再按批次号与行号稳定排序」，先进先出逐行冲销，
+ * 同桶内先 ERP 后 Excel、再按**业务批号**与行号稳定排序」，先进先出逐行消耗预测，
  * 直到订单数量耗尽或窗口内预测耗尽。
+ *
+ * ## 订单与预测不相互抵消（批28 · P0-1「预测双扣」修复）
+ *
+ * 旧口径把同一笔消耗**同时**记在订单与预测两侧（订单 remaining 减少、预测 remaining 减少），
+ * 于是同桶订单 100 + 预测 100 会相消成 0 —— 订单是实需求，预测只是对同一批需求的估计，
+ * 两者相遇应当「订单优先、预测补差」：`max(订单, 预测)`，而不是相减。
+ *
+ * 现在的口径：
+ *  - `order.offsetQty` = 该订单**已消耗的预测量**（审计 + 跨轮幂等：重跑不会把同一张订单
+ *    再拿去吃一遍剩余预测）；
+ *  - `order.remainingQty` = `order.qty`（订单实需求全额保留，**不因消耗预测而减少**）；
+ *  - `forecast.offsetQty / remainingQty` = 预测被消耗量 / 剩余（预测侧照旧递减）；
+ *  - 毛需求 = Σ 已审核订单全额 + Σ 预测剩余 ⇒ 同窗 `max(订单, 预测)`、跨窗相加。
+ *
+ * ## 稳定业务行序（批28 · P0-1 验收④）
+ *
+ * `lineId` / `batchId` 是**代理主键**（导入时 `ids.next('FCL')` 现取），重导即变——
+ * 用它们排序会让「同一份业务内容重导一次」改变预测行的消耗顺序。
+ * 因此排序键在批次维度改用**业务批号**（`forecastBatchNoByBatch`，缺省回落 `batchId`），
+ * 代理主键只做最后决胜（同批同桶同物料的重复行）。
  *
  * ## 窗口（`window`，缺省 = 0/0）
  *
@@ -38,6 +58,12 @@ export interface OffsetInput {
   readonly forecasts: readonly ForecastLine[];
   /** 预测行所属批次的来源，用于 ERP 优先于 Excel */
   readonly forecastSourceByBatch: ReadonlyMap<string, ForecastSource>;
+  /**
+   * 预测行所属批次的**业务批号**（`forecast_batch.batch_no`）——稳定业务行序的排序键。
+   * 缺省时回落 `batchId`（代理主键，重导即变）；传入后同桶内按业务批号排序，
+   * 重导同一份业务内容不会改变预测行的消耗顺序（批28 · P0-1 验收④）。
+   */
+  readonly forecastBatchNoByBatch?: ReadonlyMap<string, string>;
   /**
    * 冲销窗口（天）。**缺省或 0/0 = 现行同周桶口径**（PRD 7.1 · doc 33 A-4）。
    * 判定用「周桶区间与订单周桶扩窗后是否相交」，因此窗口按天给、粒度仍是周桶。
@@ -142,6 +168,8 @@ export function offsetDemand(input: OffsetInput): OffsetResult {
       }
     }
     const bucketForecasts = overlapping.flatMap((bucket) => bucket.lines);
+    const batchNoOf = (line: ForecastLine): string =>
+      input.forecastBatchNoByBatch?.get(line.batchId) ?? line.batchId;
     bucketForecasts.sort((a, b) => {
       const startA = bucketOf.get(a.lineId)!;
       const startB = bucketOf.get(b.lineId)!;
@@ -151,15 +179,23 @@ export function offsetDemand(input: OffsetInput): OffsetResult {
       if (startA !== startB) return startA.localeCompare(startB);
       const rankA = SOURCE_RANK[input.forecastSourceByBatch.get(a.batchId) ?? 'excel'];
       const rankB = SOURCE_RANK[input.forecastSourceByBatch.get(b.batchId) ?? 'excel'];
-      return rankA - rankB || a.batchId.localeCompare(b.batchId) || a.lineId.localeCompare(b.lineId);
+      // 业务批号优先于代理主键（批28 · P0-1 验收④：重导不改匹配顺序）；代理主键只做最后决胜
+      return (
+        rankA - rankB ||
+        batchNoOf(a).localeCompare(batchNoOf(b)) ||
+        a.weekBucketStart.localeCompare(b.weekBucketStart) ||
+        a.materialId.localeCompare(b.materialId) ||
+        a.lineId.localeCompare(b.lineId)
+      );
     });
 
-    // 先进先出逐行冲销
+    // 先进先出逐行消耗预测（订单侧只登记消耗量，不减少自身需求）
     let orderIndex = 0;
     let forecastIndex = 0;
     while (orderIndex < bucketOrders.length && forecastIndex < bucketForecasts.length) {
       const order = bucketOrders[orderIndex]!;
       const forecast = bucketForecasts[forecastIndex]!;
+      /** 该订单**还能**消耗多少预测（已消耗的不重复吃——跨轮幂等） */
       const orderLeft = q4(order.qty - order.offsetQty);
       const forecastLeft = q4(forecast.qty - forecast.offsetQty);
       if (orderLeft <= 0) {
@@ -172,7 +208,6 @@ export function offsetDemand(input: OffsetInput): OffsetResult {
       }
       const qty = q4(Math.min(orderLeft, forecastLeft));
       order.offsetQty = q4(order.offsetQty + qty);
-      order.remainingQty = q4(order.qty - order.offsetQty);
       forecast.offsetQty = q4(forecast.offsetQty + qty);
       forecast.remainingQty = q4(forecast.qty - forecast.offsetQty);
       sequence += 1;
@@ -188,13 +223,17 @@ export function offsetDemand(input: OffsetInput): OffsetResult {
     }
   }
 
-  // 毛需求 = 订单剩余 + 预测剩余（上游展开贡献量在展开阶段叠加）
+  // 毛需求 = 订单全额 + 预测剩余（上游展开贡献量在展开阶段叠加）
   const grossByMaterial = new Map<string, number>();
   const add = (materialId: string, value: number) => {
     grossByMaterial.set(materialId, q4((grossByMaterial.get(materialId) ?? 0) + value));
   };
   for (const line of orders) {
-    if (line.status === 'approved') add(line.materialId, q4(line.qty - line.offsetQty));
+    // 订单是实需求：不因消耗预测而减少（`remainingQty` 恒等于 `qty`；旧口径两端相减即「双扣」）
+    if (line.status === 'approved') {
+      line.remainingQty = q4(line.qty);
+      add(line.materialId, q4(line.qty));
+    }
   }
   for (const line of forecasts) add(line.materialId, q4(line.qty - line.offsetQty));
 

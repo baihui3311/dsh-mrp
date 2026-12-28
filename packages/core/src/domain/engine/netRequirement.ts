@@ -20,6 +20,12 @@ export interface NetRequirementInput {
    * 在制数量（滚动 PRD 7.5 口径）。**默认 0**，MRP 线不传即保持 7.3 原口径。
    */
   readonly wip?: number;
+  /**
+   * 安全库存 = **目标库存水平**（批28 · P0-2）：
+   * 净需求 = max(0, 毛需求 + 目标 − 可用供应)，即「需求发生并扣掉供应后，库存仍要留到目标水平」。
+   * 缺省 0 = 改造前口径（安全库存只在取整前叠加，见 `lotSizing`）。
+   */
+  readonly safetyStock?: number;
 }
 
 export interface NetRequirementResult {
@@ -43,8 +49,14 @@ export function computeNetRequirement(input: NetRequirementInput): NetRequiremen
   const inTransit = q4(input.inTransit);
   const allocated = q4(input.allocated);
   const wip = q4(input.wip ?? 0);
+  const safetyStock = q4(input.safetyStock ?? 0);
 
-  const net = floorZero(q4(gross - onHand - inTransit - wip + allocated));
+  /**
+   * 批28 · P0-2：安全库存按**目标库存水平**计入（毛需求 + 目标 − 可用供应）。
+   * 旧口径把安全库存放在取整前无条件叠加（`lotSizing`），于是「库存 200 / 毛需 100 / 目标 20」
+   * 也会建出一笔起订量单——零缺口却下单。目标水平口径下该场景净需求为 0，不建单。
+   */
+  const net = floorZero(q4(gross + safetyStock - onHand - inTransit - wip + allocated));
 
   return {
     netRequirement: net,

@@ -75,17 +75,20 @@ describe('7.1 毛需求归集与冲销', () => {
     ['B-EXCEL', 'excel'],
   ]);
 
-  it('订单剩余合计 7,100 台，且四张订单逐行与文档一致', () => {
+  it('订单全额保留 13,700 台（批28 · P0-1：订单是实需求，不因消耗预测而减少）', () => {
     const result = offsetDemand({ runId: 'RUN', orders, forecasts, forecastSourceByBatch: sourceByBatch });
     const byOrder = new Map(result.orders.map((o) => [o.orderNo, o.remainingQty]));
 
-    expect(byOrder.get('XSDD000001')).toBe(700);
-    expect(byOrder.get('XSDD000002')).toBe(2900);
-    expect(byOrder.get('XSDD000003')).toBe(1100);
-    expect(byOrder.get('XSDD000011')).toBe(2400);
+    expect(byOrder.get('XSDD000001')).toBe(3000);
+    expect(byOrder.get('XSDD000002')).toBe(4500);
+    expect(byOrder.get('XSDD000003')).toBe(2600);
+    expect(byOrder.get('XSDD000011')).toBe(3600);
 
     const total = result.orders.reduce((acc, o) => acc + o.remainingQty, 0);
-    expect(total).toBe(7100);
+    expect(total).toBe(13700);
+    // 消耗登记仍在（审计 + 跨轮幂等）：四张订单合计消耗预测 6,600，只是自身需求不再被扣减。
+    // PRD 07 章算例的「订单剩余 7,100」是旧口径（订单被预测冲销），随本批修订挂账。
+    expect(result.orders.reduce((acc, o) => acc + o.offsetQty, 0)).toBe(6600);
   });
 
   it('预测剩余合计 4,300 台', () => {
@@ -94,9 +97,9 @@ describe('7.1 毛需求归集与冲销', () => {
     expect(total).toBe(4300);
   });
 
-  it('毛需求 11,400 台', () => {
+  it('毛需求 18,000 台（订单全额 13,700 + 预测剩余 4,300）', () => {
     const result = offsetDemand({ runId: 'RUN', orders, forecasts, forecastSourceByBatch: sourceByBatch });
-    expect(result.grossByMaterial.get(MATERIAL)).toBe(11400);
+    expect(result.grossByMaterial.get(MATERIAL)).toBe(18000);
   });
 
   it('冲销守恒：订单冲销量之和 = 预测冲销量之和', () => {

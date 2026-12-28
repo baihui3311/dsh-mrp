@@ -73,6 +73,22 @@ function ruleConfigured(rule: LotSizingRule, input: LotSizingInput): boolean {
 
 export function applyLotSizing(input: LotSizingInput): LotSizingResult {
   const base = q4(input.netRequirement + input.safetyStock);
+
+  /**
+   * 零缺口不建（批28 · P0-2）：取整前值 ≤ 0 说明供应已覆盖需求与安全库存目标，
+   * 起订量 / 包装倍数 / 固定批量都**不得**把 0 抬成一笔订单（旧口径「库存 200 / 毛需 100 /
+   * 目标 20 / 起订 50」会建出 50）。
+   */
+  if (base <= 0) {
+    return {
+      suggestedQty: 0,
+      roundingBasis: '零缺口不建',
+      raisedQty: 0,
+      beforeRounding: base,
+      appliedRule: null,
+    };
+  }
+
   let qty = base;
   let anyRuleApplied = false;
   const applied: string[] = [];

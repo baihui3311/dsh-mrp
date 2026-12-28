@@ -267,7 +267,14 @@ describe('doc 49 · 可满足性组装（真夹具，跑完一轮运算后按计
      */
     const stored = fx.kitting.find((row) => row.materialId === 'RM-IC')!;
     expect(icView.availability.shortage).toBe(stored.shortageQty);
-    expect(stored.shortageQty).toBeGreaterThan(0);
+    // 批29 · 供应时点：RM-IC 的 500 在途批次早于需求日 → 冲抵后建议量 84 ⇒ 齐套缺口 0
+    expect(stored.shortageQty).toBe(0);
+    // 「同源等值」不能钉在 0 == 0 上：换到缺口 > 0 的 FG 再钉一次（两处一旦分叉仍会红）
+    const fg = fx.planOrders.find((row) => row.materialId === 'FG-LAMP')!;
+    const fgView = await getPlanAvailability(fx.deps, { orgId: 'ORG-1', planId: fg.planId });
+    const fgStored = fx.kitting.find((row) => row.materialId === 'FG-LAMP')!;
+    expect(fgView.availability.shortage).toBe(fgStored.shortageQty);
+    expect(fgStored.shortageQty).toBeGreaterThan(0);
   });
 
   it('跨组织与不存在的计划行同样 404（不泄露别组织有这一行）', async () => {

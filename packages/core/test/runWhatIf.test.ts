@@ -122,10 +122,12 @@ describe('doc 48 · what-if 试算', () => {
      */
     const rows = Object.fromEntries(result.comparison.rows.map((row) => [row.materialId, row]));
     expect(Object.keys(rows)).toEqual(['RM-IC']);
-    expect(rows['RM-IC']!.suggestedQty).toEqual({ original: 584, replay: 560 });
+    // 批29 · 供应时点：基线已被冻结在途批次 500 冲抵 ⇒ 584 → 84；关报废后 84 → 60（−24 损耗不变）
+    expect(rows['RM-IC']!.suggestedQty).toEqual({ original: 84, replay: 60 });
     expect(rows['RM-IC']!.presence).toBe('both');
     expect(rows['RM-IC']!.materialCode).toBe('RM-IC');
-    expect(rows['RM-IC']!.netRequirement).toEqual({ base: 584, whatIf: 560 });
+    // 批29 · 供应时点：RM-IC 基线已被冻结在途批次 500 冲抵（584 → 84），关报废后 84 → 60
+    expect(rows['RM-IC']!.netRequirement).toEqual({ base: 84, whatIf: 60 });
     // 未变化的物料不进差异表（否则「差异视图」等于把清单再抄一遍）
     expect(rows['FG-LAMP']).toBeUndefined();
     expect(result.comparison.identical).toBe(false);
@@ -144,13 +146,14 @@ describe('doc 48 · what-if 试算', () => {
     // 冲销引擎自身的窗口口径在 `forecastOffsetWindow.test.ts` 有专项用例；
     // 本用例只验一件事：**试算走的是同一条内核路径**，所以那套结果被原样反映出来。
     const qty = Object.fromEntries(result.planOrders.map((row) => [row.materialId, row.suggestedQty]));
-    expect(qty).toEqual({ 'FG-LAMP': 30, 'SA-DRV': 140, 'RM-IC': 374 });
+    // 批28 · P0-1 后订单不再被预测冲销：窗口放开只减少预测剩余，订单全额保留 ⇒ 三层实测值上移
+    expect(qty).toEqual({ 'FG-LAMP': 80, 'SA-DRV': 190, 'RM-IC': 479 });
     const rows = Object.fromEntries(result.comparison.rows.map((row) => [row.materialId, row]));
     expect(Object.keys(rows).sort()).toEqual(['FG-LAMP', 'RM-IC', 'SA-DRV']);
-    expect(rows['FG-LAMP']!.suggestedQty).toEqual({ original: 130, replay: 30 });
+    expect(rows['FG-LAMP']!.suggestedQty).toEqual({ original: 130, replay: 80 });
     // 需求日没变（订单仍是最早需求），差异体现在量上——两侧原值不该被省略
     expect(rows['FG-LAMP']!.demandDate).toBeNull();
-    expect(result.comparison.suggestedQtyDiffs['FG-LAMP']).toEqual({ original: 130, replay: 30 });
+    expect(result.comparison.suggestedQtyDiffs['FG-LAMP']).toEqual({ original: 130, replay: 80 });
     expect(result.comparison.baseParameterVersion).toBe('PV-1');
     // 试算不改参数版本口径：覆盖是临时的，`PV-` 一字未动（不冒充「已升版」）
     expect(result.comparison.whatIfParameterVersion).toBe('PV-1');
@@ -171,8 +174,9 @@ describe('doc 48 · what-if 试算', () => {
     const result = await runWhatIf(fx.deps, { orgId: ORG_ID, operator: 'tester', parameterOverrides: {} });
     const gone = result.comparison.rows.find((row) => row.materialId === 'RM-IC');
     expect(gone?.presence).toBe('base-only');
-    expect(gone?.suggestedQty).toEqual({ original: 584, replay: null });
-    expect(gone?.netRequirement).toEqual({ base: 584, whatIf: null });
+    // 批29 · 供应时点：基线 RM-IC 已被冻结在途批次冲抵 ⇒ 584 → 84
+    expect(gone?.suggestedQty).toEqual({ original: 84, replay: null });
+    expect(gone?.netRequirement).toEqual({ base: 84, whatIf: null });
     expect(gone?.planType).toEqual({ base: 'purchase', whatIf: null });
     // 行数两侧原样回传（界面要显示「基线 3 行 → 试算 2 行」，不是只报一个布尔）
     expect(result.comparison.planRowCount).toEqual({ original: 3, replay: 2 });

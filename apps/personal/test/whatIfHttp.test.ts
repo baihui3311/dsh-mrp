@@ -473,7 +473,7 @@ describe('doc 48 · what-if 试算（真实 HTTP + 真实 SQLite）', { timeout:
       expect(res.status).toBe(409);
       expect(res.json.error.code).toBe('CONFLICT');
       expect(res.json.error.message).toContain('mrp-core-0.1.0');
-      expect(res.json.error.message).toContain('2026.12.2');
+      expect(res.json.error.message).toContain('2026.12.3');
       expect(counts(inst)).toEqual(before);
     } finally {
       await inst.close();

@@ -99,6 +99,12 @@ export interface PeriodLotInput {
   readonly allocated: number;
   /** 在制（滚动 PRD 7.5 口径；MRP 线不传即 0） */
   readonly wip?: number;
+  /**
+   * **带预计入库日的供应**（批28 · P0-3：采购在途 / 生产在制 / 内部确认计划，按 `expectedDate` 归期）。
+   * 传入后按期间对齐冲抵：第三周入库**不得**冲第一周缺口；且**不再重复计入扁平 `inTransit`**
+   * （PRD 5.7.4：批次数量之和即该行预计入库）。不传 = 改造前口径（扁平在途期初一次性可用）。
+   */
+  readonly supply?: readonly PeriodDemandSource[];
   readonly safetyStock: number;
   readonly minOrderQty: number;
   readonly packMultiple: number;
@@ -171,9 +177,41 @@ export function computePeriodLots(input: PeriodLotInput): PeriodLotResult {
 
   const totalGross = q4(entries.reduce((sum, entry) => sum + entry.qty, 0));
   const allocated = q4(input.allocated);
-  const available = q4(input.onHand + input.inTransit - q4(input.wip ?? 0));
+  /**
+   * 期初可用：
+   *  - 传了带预计日的供应批次（批28 · P0-3）⇒ 只算快照 onHand（扁平在途不再重复计入，
+   *    PRD 5.7.4：批次数量之和即该行预计入库）；
+   *  - 没传 ⇒ 改造前口径：onHand + 扁平在途 − 在制，期初一次性可用。
+   */
+  const available =
+    input.supply !== undefined
+      ? q4(input.onHand - q4(input.wip ?? 0))
+      : q4(input.onHand + input.inTransit - q4(input.wip ?? 0));
 
   const orderedKeys = [...buckets.keys()].sort();
+  /** 各期间的期末日（供应归期用：`off` 单组取组内最晚需求日） */
+  const periodEndByKey = new Map<BusinessDate, BusinessDate>();
+  for (const key of orderedKeys) {
+    const bucket = buckets.get(key)!;
+    periodEndByKey.set(
+      key,
+      basis === 'off'
+        ? (bucket.dates.length > 0 ? bucket.dates.reduce((a, b) => (a > b ? a : b)) : key)
+        : periodEndOf(key, basis as PeriodLotBasis, bucket.dates),
+    );
+  }
+  /**
+   * 批28 · P0-3：带预计入库日的供应归到「期末 ≥ 预计入库日」的**第一个期间**——
+   * 第三周入库冲第三周及之后，绝不冲第一周缺口；晚于最后一个期间的供应本轮不冲抵。
+   */
+  const arrivalByKey = new Map<BusinessDate, number>();
+  for (const supply of (input.supply ?? []).map((s) => ({ date: s.date, qty: q4(s.qty) }))) {
+    if (supply.qty <= 0) continue;
+    const key = orderedKeys.find((k) => (periodEndByKey.get(k) ?? k) >= supply.date);
+    if (key === undefined) continue;
+    arrivalByKey.set(key, q4((arrivalByKey.get(key) ?? 0) + supply.qty));
+  }
+
   const groups: PeriodLotGroup[] = [];
   let remaining = available;
   let totalNet = 0;
@@ -183,39 +221,38 @@ export function computePeriodLots(input: PeriodLotInput): PeriodLotResult {
     const bucket = buckets.get(key)!;
     // 已分配是需求侧占用（7.3 加项）：归入**第一个有需求的期间**，与整期口径等值
     const gross = q4(bucket.gross + (groups.length === 0 ? allocated : 0));
-    /**
-     * 时间相存的滚动抵扣：本期净需求 = max(0, 本期毛需求 − 期初可用余量)，
-     * 而**可用余量按本期实际吃掉的量递减**（不是按净需求扣——那会把没用完的量重复使一次）。
-     * 这条性质保证「分期净需求之和 == 7.3 整期净需求」，也就是 `off` 等值的数学前提，
-     * 由 `periodLotSizing.test.ts` 逐档基准断言。
-     */
-    const net = floorZero(q4(gross - remaining));
-    remaining = q4(Math.max(0, remaining - gross));
+    /** 本期期初可用 = 上期期末结余 + 本期到货（批28 · P0-2 余量传递 / P0-3 到货归期） */
+    const startAvailable = q4(remaining + (arrivalByKey.get(key) ?? 0));
     /**
      * 安全库存**整笔计提在第一个有需求的期间**（不是按净需求比例分摊、也不逐期重复计提）：
-     * 一是 `off` 单组时才能与改造前 `applyLotSizing(净需求 + 安全库存)` 逐值等值；
-     * 二是安全库存的语义就是「最早那一版货到手时必须在库」。
+     * 一是 `off` 单组时才能与改造前口径等值；二是安全库存的语义就是「最早那一版货到手时必须在库」。
+     * 批28 · P0-2：按**目标库存水平**计入净需求（毛需求 + 目标 − 期初可用），取整前不再重复叠加。
      */
     const safetyStockApplied = groups.length === 0 ? q4(input.safetyStock) : 0;
+    const net = floorZero(q4(gross + safetyStockApplied - startAvailable));
 
     const lot = applyLotSizing({
       netRequirement: net,
-      safetyStock: safetyStockApplied,
+      safetyStock: 0,
       minOrderQty: input.minOrderQty,
       packMultiple: input.packMultiple,
       fixedLot: input.fixedLot,
       lotSizingRule: input.lotSizingRule,
     });
 
+    /**
+     * 余量逐期传递（批28 · P0-2 验收②）：本期期末结余 = 期初可用 + **本期建议量** − 本期毛需求。
+     * 旧口径只按毛需求递减、不把本期建的单算进来，于是「120/80/40、初存 100、起订 100」
+     * 会算出 100/100/100 而不是 100/0/100（第二周的缺口其实已被第一周多订的量覆盖）。
+     */
+    remaining = q4(Math.max(0, startAvailable + lot.suggestedQty - gross));
+
     totalNet = q4(totalNet + net);
     totalSuggested = q4(totalSuggested + lot.suggestedQty);
 
     groups.push({
       periodStart: key,
-      periodEnd:
-        basis === 'off'
-          ? (bucket.dates.length > 0 ? bucket.dates.reduce((a, b) => (a > b ? a : b)) : key)
-          : periodEndOf(key, basis as PeriodLotBasis, bucket.dates),
+      periodEnd: periodEndByKey.get(key) ?? key,
       basis,
       mergedSources: bucket.sources,
       grossRequirement: gross,

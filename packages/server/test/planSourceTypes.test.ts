@@ -327,12 +327,13 @@ describe('docs/89 A-14 ④ · 「独立需求」与「上游展开」两类来�
     expect(off.periodMerge.parameterSource).toBe('run-parameter');
     expect(off.periodMerge.parameterVersion).toBe('PV-TEST');
 
-    // 开启按周：预测桶 2026-12-14（40 + 上游 50 = 90，减库存 20 → 净 70）与订单桶 2026-12-21（60）
-    // 各自凑起订量 100 → 合计 200 ≠ 130 —— 反向探针：参数没被消费时两者会一模一样
+    // 开启按周：预测桶 2026-12-14（40 + 上游 50 = 90，减库存 20 → 净 70 → 凑起订量 100，结余 30）
+    // 与订单桶 2026-12-21（60 − 结余 30 → 净 30，批28 · P0-2 余量传递）→ 各自凑起订量 100 → 合计 200
+    // ≠ 130 —— 反向探针：参数没被消费时两者会一模一样
     expect(week.periodMerge.enabled).toBe(true);
     expect(week.periodMerge.basisLabel).toBe('按周');
     expect(week.periodMerge.groups.map((g) => g.periodStart)).toEqual(['2026-12-14', '2026-12-21']);
-    expect(week.periodMerge.groups.map((g) => g.netRequirement)).toEqual([70, 60]);
+    expect(week.periodMerge.groups.map((g) => g.netRequirement)).toEqual([70, 30]);
     expect(week.periodMerge.groups.map((g) => g.suggestedQty)).toEqual([100, 100]);
     expect(week.periodMerge.totalSuggestedQty).toBe(200);
     expect(week.periodMerge.totalSuggestedQty).not.toBe(off.periodMerge.totalSuggestedQty);

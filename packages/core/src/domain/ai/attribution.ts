@@ -85,15 +85,19 @@ export function calculateRequirementExplanation(input: RequirementCalculationInp
   );
   const sourceDocNo = suggestionSourceDocNo(plan, sources);
   const leadTimeDays = suggestionLeadTimeDays(plan, material);
-  const beforeRounding = q4(plan.netRequirement + plan.safetyStock);
+  /**
+   * 取整前值 = 净需求本身（批28 · P0-2：安全库存按**目标库存水平**计入净需求，
+   * 不再在取整前二次叠加；旧口径 `净需求 + 安全库存` 会把目标量重复算一次）。
+   */
+  const beforeRounding = q4(plan.netRequirement);
   const roundingBasis = plan.roundingBasis || '按需';
 
   const grossDetail =
     sources.length === 0
       ? `毛需求 ${num(plan.grossRequirement)}（取自本快照冲销与 BOM 展开结果）`
       : `独立需求 ${num(independentDemand)} + 上游展开 ${num(upstreamContribution)} = ${num(plan.grossRequirement)}`;
-  const offsetDetail = `${num(plan.grossRequirement)} − ${num(plan.onHand)} − ${num(plan.inTransit)} + ${num(plan.allocated)} = ${num(plan.netRequirement)}`;
-  const safetyDetail = `${num(plan.netRequirement)} + ${num(plan.safetyStock)} = ${num(beforeRounding)}`;
+  const offsetDetail = `${num(plan.grossRequirement)} + 安全库存目标 ${num(plan.safetyStock)} − ${num(plan.onHand)} − ${num(plan.inTransit)} + ${num(plan.allocated)} = ${num(plan.netRequirement)}`;
+  const safetyDetail = `安全库存目标 ${num(plan.safetyStock)} 已计入净需求 ${num(plan.netRequirement)}（取整前 = 净需求）`;
 
   const steps: readonly RequirementCalculationStep[] = [
     {
@@ -136,8 +140,8 @@ export function calculateRequirementExplanation(input: RequirementCalculationInp
   const calculationProcess = [
     `1) 需求来源：来源单据 ${sourceDocNo}；计划行 ${plan.planId}（物料 ${plan.materialCode}，需求日 ${plan.demandDate}）。`,
     `2) 毛需求：${sources.length === 0 ? num(plan.grossRequirement) : `独立需求 ${num(independentDemand)} + 上游展开 ${num(upstreamContribution)} = ${num(plan.grossRequirement)}`}。`,
-    `3) 冲销${offsetDetailCount === undefined ? '' : `（本快照冲销明细 ${offsetDetailCount} 条）`}：毛需求 ${num(plan.grossRequirement)} − 即时库存 ${num(plan.onHand)} − 预计入库 ${num(plan.inTransit)} + 已分配 ${num(plan.allocated)} = 净需求 ${num(plan.netRequirement)}（下限 0）。`,
-    `4) 安全库存：${num(plan.safetyStock)}；取整前 = ${num(plan.netRequirement)} + ${num(plan.safetyStock)} = ${num(beforeRounding)}。`,
+    `3) 冲销${offsetDetailCount === undefined ? '' : `（本快照冲销明细 ${offsetDetailCount} 条）`}：毛需求 ${num(plan.grossRequirement)} − 即时库存 ${num(plan.onHand)} − 预计入库 ${num(plan.inTransit)} + 已分配 ${num(plan.allocated)} = 扣供应后需求（不含安全库存）。`,
+    `4) 安全库存：${num(plan.safetyStock)} 按目标库存水平计入 ⇒ 净需求 ${num(plan.netRequirement)}（下限 0）；取整前 = 净需求 ${num(beforeRounding)}。`,
     `5) 批量规则：${roundingBasis}；取整后建议量 ${num(plan.suggestedQty)}。`,
     `6) 倒排日期：需求日 ${plan.demandDate} 按提前期 ${leadTimeDays} 个工作日倒排 → 建议下单日 ${plan.latestOrderDate}。`,
   ].join('\n');

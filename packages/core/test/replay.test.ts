@@ -72,7 +72,9 @@ describe('R-14 重放', () => {
     const byId = new Map(replayOrders.map((o) => [o.materialId, o]));
     expect(byId.get('FG-LAMP')!.suggestedQty).toBe(130);
     expect(byId.get('SA-DRV')!.suggestedQty).toBe(240);
-    expect(byId.get('RM-IC')!.suggestedQty).toBe(584);
+    // 批29 · 供应时点（2026.12.3）：首轮冻结的 RM-IC 在途批次 500 @ 2026-03-10 早于需求日
+    // 2026-04-06 → 按期冲抵 ⇒ 建议 84（旧语义/旧版本重放仍为 584，见 b29-versioned-replay）
+    expect(byId.get('RM-IC')!.suggestedQty).toBe(84);
     expect(byId.get('FG-LAMP')!.demandDate).toBe('2026-03-16');
     expect(byId.get('SA-DRV')!.demandDate).toBe('2026-03-30');
     expect(byId.get('RM-IC')!.demandDate).toBe('2026-04-06');

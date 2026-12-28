@@ -85,6 +85,15 @@ export function explodeWithPeriodFeedback<T>(
   const maxPasses = input.maxPasses ?? PERIOD_FEEDBACK_MAX_PASSES;
   const seen = new Set<string>();
   const adjusted = new Set<string>();
+  /**
+   * 累积覆盖量（批28 · P0-2 连带修复）：每轮把「本轮仍与展开层不同」的物料并进来，
+   * **已调整过的物料其覆盖量不丢**。
+   * 旧实现每轮只传本轮差异集，于是某物料在某一轮恰好不再差异时覆盖量被丢弃、
+   * 下一轮它的量回退成展开层一次性凑整值——在期间余量传递（批28 · P0-2）下
+   * 子件合并量与展开层量会出现 0.0001 级差，触发「差异集反复横跳」的假振荡。
+   * 模块头注写的是「用上一轮算出的合计建议量作为父件量向下传导」，累积才是该口径。
+   */
+  const overrides = new Map<string, number>();
 
   let exploded = input.explode(null);
   let analysis = input.analyze(exploded);
@@ -110,8 +119,9 @@ export function explodeWithPeriodFeedback<T>(
         unresolvedMaterials: [],
       };
     }
+    for (const [materialId, qty] of next) overrides.set(materialId, qty);
     // 振荡守卫：同一组量再次出现 → 再迭代也不会变，判不收敛
-    if (passes >= maxPasses || seen.has(fingerprint(next))) {
+    if (passes >= maxPasses || seen.has(fingerprint(overrides))) {
       return {
         exploded,
         analysis,
@@ -121,8 +131,8 @@ export function explodeWithPeriodFeedback<T>(
         unresolvedMaterials: [...next.keys()].sort(),
       };
     }
-    seen.add(fingerprint(next));
-    exploded = input.explode(next);
+    seen.add(fingerprint(overrides));
+    exploded = input.explode(overrides);
     analysis = input.analyze(exploded);
     passes += 1;
   }

@@ -88,8 +88,8 @@ describe('A-4 · 默认 0/0 = 与改造前逐值等值', () => {
     expect(legacy.details.map((d) => d.forecastLineId)).toEqual(['F-1', 'F-1', 'F-2']);
     expect(legacy.details.map((d) => d.qty)).toEqual([40, 10, 20]);
     expect(legacy.forecasts.find((f) => f.lineId === 'F-3')?.remainingQty).toBe(100);
-    // 毛需求 = 订单剩余(0+0) + 预测剩余(0+0+100) = 100
-    expect(legacy.grossByMaterial.get('M-1')).toBeCloseTo(100, 6);
+    // 毛需求 = 订单全额(40+30) + 预测剩余(0+0+100) = 170（批28 · P0-1：订单不因消耗预测而减少）
+    expect(legacy.grossByMaterial.get('M-1')).toBeCloseTo(170, 6);
   });
 
   it('反向探针：同一份数据下开窗口必须改变结果（窗口没被消费时本条判红）', () => {
@@ -118,7 +118,8 @@ describe('A-4 · 窗口按天、粒度仍是周桶', () => {
     expect(opened.details[0]?.qty).toBe(40);
     // 超出的预测量保留为未冲销需求（不兜底、不整桶清零）
     expect(opened.forecasts[0]?.remainingQty).toBe(20);
-    expect(opened.orders[0]?.remainingQty).toBe(0);
+    // 订单全额保留（批28 · P0-1）：消耗预测只登记 offsetQty，不减自身需求
+    expect(opened.orders[0]?.remainingQty).toBe(40);
   });
 
   it('隔两周的桶：向前 7 天够不到、21 天才够到（超窗不冲销）', () => {

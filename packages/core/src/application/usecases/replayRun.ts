@@ -38,8 +38,22 @@ import type {
   RunStage,
   RunTaskRecord,
 } from '../ports/repositories';
-import { ALGORITHM_VERSION, type RunMrpDeps } from './runMrp';
+import {
+  ALGORITHM_VERSION,
+  buildDatedSupplyByMaterial,
+  SUPPLY_DATED_SEMANTIC_SINCE,
+  type RunMrpDeps,
+} from './runMrp';
 import { generateAiSuggestions } from './aiSuggestions';
+
+/**
+ * 批29 · 版本化重放的**已知语义版本集合**：
+ *  - `>= 2026.12.3`：供应按需求时点对齐（带预计入库日的批次按期间归期冲抵）；
+ *  - `2026.12.2` 及以后、版本线之前的版本：旧语义（扁平在途期初一次性冲抵）。
+ * 原轮版本在集合内 ⇒ 按其**当时的语义**重放（忠实原轮，而不是拿当前语义重算历史）；
+ * 不在集合内（太老 / 未知）⇒ 仍拒绝——那版内核的语义已不可考证，重放必然失真。
+ */
+const KNOWN_ALGORITHM_SEMANTICS: readonly string[] = ['2026.12.2', '2026.12.3'];
 
 export interface ReplayRunInput {
   readonly orgId: string;
@@ -224,11 +238,11 @@ export async function replayRun(deps: RunMrpDeps, input: ReplayRunInput): Promis
     });
   }
 
-  /* ── 算法版本闸门：版本变了就不可复现，直接拒绝 ── */
-  if (original.algorithmVersion !== ALGORITHM_VERSION) {
+  /* ── 算法版本闸门（批29 · 版本化重放）：已知语义版本按其当时语义重放，未知版本拒绝 ── */
+  if (!KNOWN_ALGORITHM_SEMANTICS.includes(original.algorithmVersion)) {
     throw new DomainError(
       'CONFLICT',
-      `原运算 ${original.runId} 使用算法版本 ${original.algorithmVersion}，当前内核版本为 ${ALGORITHM_VERSION}；算法已变更，原运算结果不可重放。`,
+      `原运算 ${original.runId} 使用算法版本 ${original.algorithmVersion}，该版本的算法语义已不可考证（已知语义版本：${KNOWN_ALGORITHM_SEMANTICS.join(' / ')}）；无法忠实重放。`,
       {
         runId: original.runId,
         originalAlgorithmVersion: original.algorithmVersion,
@@ -236,6 +250,8 @@ export async function replayRun(deps: RunMrpDeps, input: ReplayRunInput): Promis
       },
     );
   }
+  /** 原轮是否使用「供应按需求时点对齐」的新语义（批29）：按**原轮版本**选，不按当前内核版本 */
+  const replayWithDatedSupply = original.algorithmVersion >= SUPPLY_DATED_SEMANTIC_SINCE;
 
   /* ── 同一组织同一时刻只允许一个运算在跑 ── */
   const running = await deps.runRepo.findRunning(input.orgId);
@@ -319,6 +335,14 @@ export async function replayRun(deps: RunMrpDeps, input: ReplayRunInput): Promis
       supplyBatches, calendarRecord, exceptions } = frozen;
     const materialById = new Map(materials.map(m => [m.materialId, m]));
     const inventory = new Map(frozen.inventory);
+    /**
+     * 批29 · 版本化语义：新语义（原轮 >= 2026.12.3）下，供应批次从**原轮冻结输入**读取
+     * （与原轮同口径，忠实复现），按需求期间归期冲抵；旧语义（2026.12.2）不读供应——
+     * 两版语义并存，重放不得拿当前语义重算历史。
+     */
+    const datedSupplyByMaterial = replayWithDatedSupply
+      ? buildDatedSupplyByMaterial(supplyBatches)
+      : new Map<string, readonly { date: string; qty: number }[]>();
     /** 本轮要冻结的库存行（物料排序，编号确定性：同输入重放得到同一批行内容） */
     const replayFrozenLines = [...inventory.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
@@ -371,6 +395,9 @@ export async function replayRun(deps: RunMrpDeps, input: ReplayRunInput): Promis
       orders: orders.filter(o => o.deliveryDate < cutoff && inScope(o.materialId)),
       forecasts: forecasts.filter(f => f.weekBucketStart < cutoff && inScope(f.materialId)),
       forecastSourceByBatch: sourceByBatch,
+      // 批29 · P0-1 验收④收尾：重放与 runMrp 同按**业务批号**排序（同桶多批次不分叉——
+      // 否则会出现「原运算吃 A 批、重放吃 B 批」的口径分叉，被当成重放不复现的新缺陷去查）
+      forecastBatchNoByBatch: batchNoById,
       /**
        * doc 33 · A-4：冲销窗口随运算参数下发（PRD 5.6.1 / 7.1）。
        * 历史参数行 / 未配置时两维都是 0 → `offsetDemand` 的候选集退化为同一个周桶，
@@ -468,6 +495,9 @@ export async function replayRun(deps: RunMrpDeps, input: ReplayRunInput): Promis
           onHand: item.onHand,
           inTransit: item.inTransit,
           allocated: item.allocated,
+          // 批29 · 版本化语义：新语义（原轮 >= 2026.12.3）按原轮冻结的供应批次归期冲抵；
+          // 旧语义（2026.12.2）不传 ⇒ 走扁平在途期初一次性冲抵（忠实原轮）
+          supply: datedSupplyByMaterial.get(item.materialId),
           safetyStock: item.safetyStock,
           minOrderQty: material.minOrderQty,
           packMultiple: material.packMultiple,
@@ -585,6 +615,8 @@ export async function replayRun(deps: RunMrpDeps, input: ReplayRunInput): Promis
         onHand: item.onHand,
         inTransit: item.inTransit,
         allocated: item.allocated,
+        // 批29 · 供应时点：与回灌轮同一份带日期供应（两处不得各算一套）
+        supply: datedSupplyByMaterial.get(item.materialId),
         safetyStock: item.safetyStock,
         minOrderQty: material.minOrderQty,
         packMultiple: material.packMultiple,
@@ -673,7 +705,8 @@ export async function replayRun(deps: RunMrpDeps, input: ReplayRunInput): Promis
         onHand: item.onHand,
         inTransit: item.inTransit,
         allocated: item.allocated,
-        netRequirement: item.netRequirement,
+        // 批29 · 供应时点：净需求取期间合并结果（与 runMrp 同口径，含带日期供应的冲抵）
+        netRequirement: periodLots.totalNetRequirement,
         safetyStock: item.safetyStock,
         suggestedQty: lock.suggestedQty,
         roundingBasis:

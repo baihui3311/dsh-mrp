@@ -329,14 +329,15 @@ describe('doc 50 · A-8 / A-9 只读视图（真实 HTTP + 真实 SQLite）', { 
 
       const res = await call(inst, 'GET', `/api/v1/plans/${planId}/allocation-sources`, token);
       expect(res.status).toBe(200);
-      // 演示库实测：这颗料的 500 全部摊到最早那张订单 XSDD000001（剩余 700 装得下）
+      // 演示库实测：这颗料的 500 全部摊到最早那张订单 XSDD000001（全额 3,000 装得下；
+      // 批28 · P0-1 起订单不再被预测冲销，剩余量恒等于订单全额）
       expect(res.json.allocation.rows).toHaveLength(1);
       expect(res.json.allocation.rows[0]).toMatchObject({
         docType: 'sales-order',
         docNo: 'XSDD000001',
         lineNo: '1',
         needDate: '2026-11-30',
-        remainingQty: 700,
+        remainingQty: 3000,
         occupiedQty: 500,
       });
       expect(res.json.allocation.recordedQty + res.json.allocation.unrecordedQty).toBe(allocated);

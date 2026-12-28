@@ -105,10 +105,16 @@ function analyzeWith(
  */
 const THREE_LEVEL_SA_MIN = 1000;
 
-/** 三层链的独立需求按周两笔（各 50，整除避免 4 位小数边界把结论带偏） */
+/**
+ * 三层链的独立需求按周三笔（40 / 40 / 30，合计 110）。
+ * 批28 · P0-2 余量传递后，两笔各 50 的旧形状「按周合并合计 == 整期凑整」不再触发回灌
+ * （第一周抬到 100 后结余覆盖第二周，合计仍 100），护栏语义会失去被测对象；
+ * 三笔形状下父件按周合并 200 ≠ 整期 110，回灌链路仍被真实触发。
+ */
 const INDEPENDENT_THREE = [
-  { date: '2026-12-09', qty: 50 },
-  { date: '2026-12-16', qty: 50 },
+  { date: '2026-12-09', qty: 40 },
+  { date: '2026-12-16', qty: 40 },
+  { date: '2026-12-23', qty: 30 },
 ];
 
 /**
@@ -126,7 +132,7 @@ const THREE_LEVEL_CHAIN = {
   ]),
   bomVersions: [version('BV-FG', 'FG'), version('BV-SA', 'SA')],
   bomLines: [line('BL-1', 'BV-FG', 'SA', 10), line('BL-2', 'BV-SA', 'RM', 1)],
-  independentGross: new Map([['FG', 100]]),
+  independentGross: new Map([['FG', 110]]),
   inventory: new Map<string, { onHand: number; inTransit: number; allocated: number }>([
     ['FG', { onHand: 0, inTransit: 0, allocated: 0 }],
     ['SA', { onHand: 0, inTransit: 0, allocated: 0 }],
@@ -211,24 +217,26 @@ describe('doc 39 · 回灌轮次与等值', () => {
     expect(parentFirst.suggestedQty).toBe(110);
     expect(childFirst.grossRequirement).toBe(220);
 
-    // 回灌到不动点：父件按周三组各抬到 100 = 300 → 子件毛需求 = 300 × 2 = 600
+    // 回灌到不动点（批28 · P0-2 余量传递后）：父件三周 40/40/30 → 第一周抬到 100（结余 60）、
+    // 第二周由结余覆盖零缺口不建、第三周 10 抬到 100 ⇒ 合计 200（改造前逐期各自起订 = 300）
     const feedback = explodeWithPeriodFeedback({
       explode: (overrides) =>
         explodeBom({ ...TWO_LEVEL, suggestedQtyOverride: overrides }),
       analyze: (result) => analyzeWith(result, 'week'),
     });
     expect(feedback.converged).toBe(true);
-    expect(feedback.passes).toBe(2);
-    expect(feedback.adjustedMaterials).toEqual(['FG']);
+    // 子件合并量按周三笔拆分后与展开层量差 0.0001（四舍五入），累积覆盖量下需再确认一轮
+    expect(feedback.passes).toBe(3);
+    expect(feedback.adjustedMaterials).toEqual(['FG', 'IC']);
 
     const parent = feedback.exploded.materials.find((m) => m.materialId === 'FG')!;
     const child = feedback.exploded.materials.find((m) => m.materialId === 'IC')!;
-    expect(parent.suggestedQty).toBe(300);
-    expect(child.grossRequirement).toBe(600);
-    // 子件没有批量参数 → 净需求 == 毛需求；且贡献拆分明细带的父件量也是回灌后的 300
-    expect(child.netRequirement).toBe(600);
-    expect(child.contributions.map((c) => c.parentSuggestedQty)).toEqual([300]);
-    expect(child.contributions.reduce((sum, c) => sum + c.contribution, 0)).toBe(600);
+    expect(parent.suggestedQty).toBe(200);
+    expect(child.grossRequirement).toBe(400);
+    // 子件没有批量参数 → 净需求 == 毛需求；且贡献拆分明细带的父件量也是回灌后的 200
+    expect(child.netRequirement).toBe(400);
+    expect(child.contributions.map((c) => c.parentSuggestedQty)).toEqual([200]);
+    expect(child.contributions.reduce((sum, c) => sum + c.contribution, 0)).toBe(400);
 
     // 反向探针：撤掉回灌（沿用首轮结果）子件毛需求仍是 220 —— 两者必须不同
     expect(child.grossRequirement).not.toBe(childFirst.grossRequirement);
@@ -289,30 +297,31 @@ describe('doc 39 · 不收敛守卫（绝不静默截断）', () => {
   });
 
   /*
-   * ── doc 44 · 建议 #5 的三层链：实测结论与评审推断**不同**，两条都钉下来 ──
+   * ── doc 44 · 建议 #5 的三层链：批28 · P0-2（余量传递 + 累积覆盖量）后的实测事实 ──
    *
    * 评审按两层链推得「k 层需要 k 轮」。实测：`analyze` 是在**同一次展开**上把所有层一起算的，
-   * 所以只要各层的抬升互相不回推，**三层链同样两轮定完**（下面第一条）。
-   * 真正的多轮 / 不收敛来自「相邻两层各有起订抬升」：把 SA 的抬升灌回去会再抬高 SA 自己的毛需求，
-   * 于是量在两值间来回（下面第二条）——此时**振荡守卫先于迭代上限触发**，
-   * 报 `converged: false` + 仍未定的物料，而不是空转到第 6 轮。
-   * 这个形态属算法边界，已登记为未尽项（doc 44 §5），本批只把它钉成可判红的事实。
+   * 所以各层的抬升互相不回推时，三层链三轮定完（下面第一条；多出的一轮来自最下游按周拆分
+   * 的四舍五入差 0.0001，累积覆盖量下需要再确认一轮）。
+   * 旧口径下「相邻两层各有起订抬升」会来回摆并由振荡守卫判不收敛（doc 44 §5 未尽项）；
+   * 批28 起覆盖量累积保留 + 余量逐期传递，该形态**不再振荡而是收敛**（下面第二条如实改写），
+   * 振荡守卫本身仍由上面「量来回振荡：重复指纹提前判不收敛」的合成用例覆盖。
    */
-  it('三层链（只顶层抬升）：两轮定完且收敛，最下游层同步抬高（层数不等于轮数）', () => {
+  it('三层链（只顶层抬升）：三轮定完且收敛，最下游层同步抬高（层数不等于轮数）', () => {
     const feedback = explodeWithPeriodFeedback({
       explode: (overrides) => explodeBom({ ...THREE_LEVEL_CHAIN, suggestedQtyOverride: overrides }),
       analyze: analyzeChain,
     });
     expect(feedback.converged).toBe(true);
-    expect(feedback.passes).toBe(2);
-    // 顶层与中间层都被抬过（FG 按周起订 100、SA 按周起订 1 000），第三层只跟随、未被抬
-    expect(feedback.adjustedMaterials).toEqual(['FG', 'SA']);
+    expect(feedback.passes).toBe(3);
+    // 顶层与中间层被抬过（FG 按周起订 100 → 200、SA 按周起订 1 000 → 2 000）；
+    // 最下游 RM 因按周拆分四舍五入与展开层差 0.0001，也被如实登记为调整项
+    expect(feedback.adjustedMaterials).toEqual(['FG', 'RM', 'SA']);
     // FG 抬到 200 → SA 毛需求 2 000 → RM 跟着到 2 000（回灌确实穿透到第三层）
     const rm = feedback.exploded.materials.find((m) => m.materialId === 'RM')!;
     expect(rm.grossRequirement).toBe(2000);
   });
 
-  it('三层链（相邻两层各自抬升）：来回摆由振荡守卫提前判不收敛，不空转到上限', () => {
+  it('三层链（相邻两层各自抬升）：批28 起收敛，不再来回摆（振荡守卫由合成用例覆盖）', () => {
     const chain = {
       ...THREE_LEVEL_CHAIN,
       materials: new Map(THREE_LEVEL_CHAIN.materials).set('SA', material('SA', { acquisition: 'self-made', minOrderQty: 600 })),
@@ -321,12 +330,12 @@ describe('doc 39 · 不收敛守卫（绝不静默截断）', () => {
       explode: (overrides) => explodeBom({ ...chain, suggestedQtyOverride: overrides }),
       analyze: (result) => analyzeChainFor(result, chain),
     });
-    expect(feedback.converged).toBe(false);
-    // 守卫先触发：轮数**小于**默认上限，说明不是撞护栏停下而是指纹重复
+    // 累积覆盖量（不再每轮丢弃已调整物料）+ 余量传递 ⇒ 相邻两层抬升不再互相回推成两值摆动
+    expect(feedback.converged).toBe(true);
+    expect(feedback.unresolvedMaterials).toEqual([]);
+    // 仍在默认上限之内定完（不是撞护栏）
     expect(feedback.passes).toBeLessThan(PERIOD_FEEDBACK_MAX_PASSES);
-    expect(feedback.unresolvedMaterials.length).toBeGreaterThan(0);
-    // 未收敛时必须点名是哪几层没定下来（界面与问题行都靠它给实话）
-    expect(feedback.unresolvedMaterials).toContain('SA');
+    expect(feedback.adjustedMaterials).toContain('SA');
   });
 
   it('默认上限存在且不小于 2（留给至少一层结构 + 一次确认）', () => {

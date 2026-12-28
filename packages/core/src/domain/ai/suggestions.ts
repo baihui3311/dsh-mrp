@@ -20,7 +20,8 @@
  *  2. **催交**：齐套结果有缺口（`shortageQty > 0`）的计划行一条（建议量 = 缺口）；
  *     若无缺口但存在「已逾期」问题，也生成一条（建议量 = 计划建议量）。
  *     优先级：齐套缺口且缺口需求日不晚于最晚下单日（或缺口日缺失）→ 高，否则中；逾期问题 → 高。
- *  3. **参数调整**：净需求经批量规则取整后被抬高（`suggestedQty > netRequirement + safetyStock`）的计划行一条；
+ *  3. **参数调整**：净需求经批量规则取整后被抬高（`suggestedQty > netRequirement`；批28 · P0-2 起
+ *     安全库存按目标库存水平计入净需求，不再在取整前二次叠加）的计划行一条；
  *     建议采纳权随 `save-parameters` 权限位（路由层判定），这里只产出建议。
  *     优先级：抬高比例 >= 50% → 高；>= 10% → 中；其余 → 低。
  *  4. **替代料**：本轮不生成。
@@ -308,12 +309,13 @@ function buildEvidence(input: {
     });
   }
   if (type === 'parameter-adjust') {
-    const base = q4(plan.netRequirement + plan.safetyStock);
+    // 批28 · P0-2：安全库存已计入净需求，取整前值 = 净需求本身
+    const base = q4(plan.netRequirement);
     const raised = q4(plan.suggestedQty - base);
     evidence.push({
       evidenceType: 'calculation',
       title: '参数调整量化依据',
-      content: `取整前 ${num(base)}（净需求 ${num(plan.netRequirement)} + 安全库存 ${num(plan.safetyStock)}），取整后 ${num(plan.suggestedQty)}，抬高 ${num(raised)}；来源批量规则：${plan.roundingBasis || '按需'}；建议将运算参数批量规则调整为按需（${PARAMETER_ADJUST_LOT_SIZING_RULE}）。`,
+      content: `取整前 ${num(base)}（净需求 ${num(plan.netRequirement)}，已含安全库存目标 ${num(plan.safetyStock)}），取整后 ${num(plan.suggestedQty)}，抬高 ${num(raised)}；来源批量规则：${plan.roundingBasis || '按需'}；建议将运算参数批量规则调整为按需（${PARAMETER_ADJUST_LOT_SIZING_RULE}）。`,
       sourceRef: plan.planId,
     });
   }

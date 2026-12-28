@@ -285,7 +285,7 @@ describe('R-09 示例数据', { timeout: 20_000 }, () => {
 });
 
 describe('PRD 07 章算例可由示例数据复现', { timeout: 20_000 }, () => {
-  it('7.1 冲销：订单剩余 7,100 / 预测剩余 4,300 / 毛需求 11,400', () => {
+  it('7.1 冲销：订单全额 13,700 / 预测剩余 4,300 / 毛需求 18,000（批28 · P0-1 新口径）', () => {
     const connection = openBusiness();
     seedSampleData(connection);
     const sum = (table: string, column: string) =>
@@ -296,9 +296,11 @@ describe('PRD 07 章算例可由示例数据复现', { timeout: 20_000 }, () => 
       );
     const orderRemaining = sum('sales_order_line', 'remaining_qty');
     const forecastRemaining = sum('forecast_line', 'remaining_qty');
-    expect(orderRemaining).toBe(7100);
+    // 批28 · P0-1：订单是实需求，消耗预测不减自身需求 ⇒ 订单侧全额 13,700（旧口径 7,100）；
+    // 预测侧照旧被消耗，剩余 4,300。PRD 07 章算例的 7,100 / 11,400 随本批修订挂账。
+    expect(orderRemaining).toBe(13700);
     expect(forecastRemaining).toBe(4300);
-    expect(orderRemaining + forecastRemaining).toBe(11400);
+    expect(orderRemaining + forecastRemaining).toBe(18000);
 
     const byOrder = new Map(
       connection
@@ -307,14 +309,14 @@ describe('PRD 07 章算例可由示例数据复现', { timeout: 20_000 }, () => 
         )
         .map((r) => [r.order_no, Number(r.remaining_qty)]),
     );
-    expect(byOrder.get('XSDD000001')).toBe(700);
-    expect(byOrder.get('XSDD000002')).toBe(2900);
-    expect(byOrder.get('XSDD000003')).toBe(1100);
-    expect(byOrder.get('XSDD000011')).toBe(2400);
+    expect(byOrder.get('XSDD000001')).toBe(3000);
+    expect(byOrder.get('XSDD000002')).toBe(4500);
+    expect(byOrder.get('XSDD000003')).toBe(2600);
+    expect(byOrder.get('XSDD000011')).toBe(3600);
     connection.close();
   });
 
-  it('7.2 展开：10,800 / 32,160 / 388,400 / 425,160（最新快照）', () => {
+  it('7.2 展开：18,400 / 47,360 / 578,400 / 653,160（最新快照 · 批28 新口径）', () => {
     const connection = openBusiness();
     seedSampleData(connection);
     const repositories = createBusinessRepositories(connection);
@@ -322,14 +324,15 @@ describe('PRD 07 章算例可由示例数据复现', { timeout: 20_000 }, () => 
     const grossOf = (materialId: string) =>
       repositories.planOrder.listByRunMaterial(latest.runId, materialId)?.grossRequirement;
 
-    expect(grossOf('SA-HEAD-DRV')).toBe(10800);
-    expect(grossOf('RM-DRV-IC-7080')).toBe(32160);
-    expect(grossOf('RM-RES-0603')).toBe(388400);
-    expect(grossOf('RM-CAP-0805')).toBe(425160);
+    // 父件毛需求 11,400 → 18,000（订单不再被预测冲销）逐层传导放大
+    expect(grossOf('SA-HEAD-DRV')).toBe(18400);
+    expect(grossOf('RM-DRV-IC-7080')).toBe(47360);
+    expect(grossOf('RM-RES-0603')).toBe(578400);
+    expect(grossOf('RM-CAP-0805')).toBe(653160);
     connection.close();
   });
 
-  it('7.3 净需求：27,160（最新快照）与 533,200（2026-12-01 快照）', () => {
+  it('7.3 净需求：42,360（最新快照 · 批28 新口径）与 533,200（2026-12-01 旧快照原样保留）', () => {
     const connection = openBusiness();
     seedSampleData(connection);
     const repositories = createBusinessRepositories(connection);
@@ -337,7 +340,7 @@ describe('PRD 07 章算例可由示例数据复现', { timeout: 20_000 }, () => 
     const latest = runs.find((r) => r.snapshotDate === '2026-12-04')!;
     const previous = runs.find((r) => r.snapshotDate === '2026-12-01')!;
 
-    expect(repositories.planOrder.listByRunMaterial(latest.runId, 'RM-DRV-IC-7080')?.netRequirement).toBe(27160);
+    expect(repositories.planOrder.listByRunMaterial(latest.runId, 'RM-DRV-IC-7080')?.netRequirement).toBe(42360);
     expect(repositories.planOrder.listByRunMaterial(previous.runId, 'RM-LED-3030')?.netRequirement).toBe(533200);
     connection.close();
   });

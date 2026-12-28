@@ -68,27 +68,34 @@ describe('A-2 · 默认关闭 = 与改造前逐值等值', () => {
     });
   });
 
-  it('分期滚动抵扣的净需求之和 == 整期净需求（等值的数学前提，三档基准都成立）', () => {
+  it('分期净需求之和：off 仍 == 整期净需求；分期基准在余量传递下 ≤ 整期（批28 · P0-2）', () => {
     const legacyNet = computeNetRequirement({
       grossRequirement: q4(INDEPENDENT.reduce((sum, row) => sum + row.qty, 0)),
       ...SUPPLY,
     }).netRequirement;
-    for (const basis of ['off', 'day', 'week', 'month']) {
-      expect(run(basis).totalNetRequirement, basis).toBe(legacyNet);
+    expect(run('off').totalNetRequirement).toBe(legacyNet);
+    for (const basis of ['day', 'week', 'month']) {
+      const total = run(basis).totalNetRequirement;
+      // 余量逐期传递后，上期多订的量会覆盖后期缺口 ⇒ 分期净需求之和不再等于整期净需求
+      expect(total, basis).toBeLessThanOrEqual(legacyNet);
+      expect(total, basis).toBeGreaterThan(0);
     }
+    // 实测：120 / 80 / 40 三周、初存 100、起订 100 ⇒ 20 + 0 + 40 = 60
+    expect(run('week').totalNetRequirement).toBe(60);
   });
 });
 
 describe('A-2 · 反向探针与分组语义', () => {
-  it('探针：off 与 week 的建议量必须不同（起订量按期间各自生效）', () => {
+  it('探针：off 与 week 的建议量必须不同（起订量按期间各自生效 + 余量传递）', () => {
     const off = run('off');
     const week = run('week');
     // 整期净需求 140 → 起订量 100 不抬高 = 140
     expect(off.totalSuggestedQty).toBe(140);
-    // 按周：2026-12-28 桶 120−100=20 → 抬到 100；2027-01-04 桶 80 → 抬到 100；合计 200
-    expect(week.groups.map((g) => g.netRequirement)).toEqual([20, 80, 40]);
-    expect(week.groups.map((g) => g.suggestedQty)).toEqual([100, 100, 100]);
-    expect(week.totalSuggestedQty).toBe(300);
+    // 按周（批28 · P0-2 余量传递）：第一周 120−100=20 → 抬到 100（期末结余 80）；
+    // 第二周 80 由结余覆盖 → 零缺口不建；第三周 40 → 抬到 100
+    expect(week.groups.map((g) => g.netRequirement)).toEqual([20, 0, 40]);
+    expect(week.groups.map((g) => g.suggestedQty)).toEqual([100, 0, 100]);
+    expect(week.totalSuggestedQty).toBe(200);
     expect(week.totalSuggestedQty).not.toBe(off.totalSuggestedQty);
     expect(week.basisNote).toContain('期间批量（按周）');
   });

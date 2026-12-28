@@ -185,10 +185,12 @@ export function explodeBom(input: ExplodeInput): ExplodeResult {
       onHand: position.onHand,
       inTransit: position.inTransit,
       allocated: position.allocated,
+      // 批28 · P0-2：安全库存按目标库存水平计入净需求（取整前不再重复叠加）
+      safetyStock: material.safetyStock,
     }).netRequirement;
     const lot = applyLotSizing({
       netRequirement: net,
-      safetyStock: material.safetyStock,
+      safetyStock: 0,
       minOrderQty: material.minOrderQty,
       packMultiple: material.packMultiple,
       fixedLot: material.fixedLot,
@@ -249,10 +251,12 @@ export function explodeBom(input: ExplodeInput): ExplodeResult {
       onHand: position.onHand,
       inTransit: position.inTransit,
       allocated: position.allocated,
+      // 批28 · P0-2：安全库存按目标库存水平计入净需求（取整前不再重复叠加）
+      safetyStock: material?.safetyStock ?? 0,
     }).netRequirement;
     const lot = applyLotSizing({
       netRequirement: net,
-      safetyStock: material?.safetyStock ?? 0,
+      safetyStock: 0,
       minOrderQty: material?.minOrderQty ?? 0,
       packMultiple: material?.packMultiple ?? 0,
       fixedLot: material?.fixedLot ?? 0,

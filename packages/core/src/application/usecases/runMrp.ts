@@ -63,12 +63,41 @@ import type {
   RunStage,
   RunTaskRecord,
   SnapshotRepo,
+  SupplyBatchRecord,
   SupplyRepo,
   UnitOfWork,
 } from '../ports/repositories';
 
 /** 运算内核版本：算法变更时升版，用于判断能否重放 */
-export const ALGORITHM_VERSION = '2026.12.2';
+export const ALGORITHM_VERSION = '2026.12.3';
+/**
+ * 批29 · 算法语义版本线：`>= 2026.12.3` 的运算**按需求时点对齐冲抵供应**
+ * （带预计入库日的供应批次按期间归期，第三周入库不冲第一周缺口）；
+ * `2026.12.2` 及以前 = 旧语义（扁平在途期初一次性冲抵）。历史重放按原轮版本选语义（`replayRun`）。
+ */
+export const SUPPLY_DATED_SEMANTIC_SINCE = '2026.12.3';
+
+/**
+ * 供应批次 → 「物料 → 带预计入库日的期间供应」（批29 · 2026.12.3 语义，`runMrp` 与 `replayRun` 共用一份）。
+ * 只收「非现存」三类的有日期批次：现存（`on-hand`）已在 `onHand` 里、无日期批次无法归期（按旧口径留在扁平在途）。
+ * 传入 `periodLotSizing` 的 `supply` 后，该物料的扁平 `inTransit` 不再重复计入
+ * （PRD 5.7.4：采购在途 + 生产在制批次之和 = 该行预计入库）。
+ */
+export function buildDatedSupplyByMaterial(
+  batches: readonly Pick<SupplyBatchRecord, 'materialId' | 'supplyType' | 'qty' | 'expectedDate'>[],
+): ReadonlyMap<string, readonly { date: string; qty: number }[]> {
+  const map = new Map<string, { date: string; qty: number }[]>();
+  for (const batch of batches) {
+    if (batch.expectedDate === null) continue;
+    if (batch.supplyType === 'on-hand') continue;
+    if (!(batch.qty > 0)) continue;
+    const list = map.get(batch.materialId);
+    const entry = { date: batch.expectedDate, qty: batch.qty };
+    if (list) list.push(entry);
+    else map.set(batch.materialId, [entry]);
+  }
+  return map;
+}
 
 export interface Hasher {
   /** 输入变化即哈希变化 */
@@ -269,6 +298,14 @@ export async function runMrp(deps: RunMrpDeps, input: RunMrpInput): Promise<RunT
     const supplyBatches: Awaited<ReturnType<typeof deps.supplyRepo.listSupplyBatches>> = grossOnly
       ? []
       : await deps.supplyRepo.listSupplyBatches(input.orgId, snapshotNo);
+    /**
+     * 批29 · 供应时点（算法语义 2026.12.3+）：**带预计入库日的供应**按需求期间归期冲抵——
+     * 第三周入库不得冲第一周缺口。只取「非现存」三类的有日期批次
+     * （PRD 5.7.4：采购在途 + 生产在制 + 内部确认计划；现存批次已含在 onHand 里）。
+     * 传入 `periodLotSizing` 后该物料的扁平 `inTransit` 不再重复计入（批次之和即预计入库）。
+     * grossOnly（标准版）不读供应 ⇒ 恒为空 map，行为与批28 前一致。
+     */
+    const datedSupplyByMaterial = buildDatedSupplyByMaterial(supplyBatches);
     const exceptions = await deps.calendarRepo.listExceptions(params.calendarId);
     // docs/25 · 第 2 项（item 9）：组织级周工作模式落库后，把本次运算所用日历的
     // `defaultWorkingDays`（7 日逐日）真正送进倒排；旧数据 / 缺省回落周一至周五（既有结果不变）。
@@ -358,6 +395,11 @@ export async function runMrp(deps: RunMrpDeps, input: RunMrpInput): Promise<RunT
       orders: orders.filter(o => o.deliveryDate < cutoff && inScope(o.materialId)),
       forecasts: forecasts.filter(f => f.weekBucketStart < cutoff && inScope(f.materialId)),
       forecastSourceByBatch: sourceByBatch,
+      /**
+       * 批28 · P0-1 验收④：稳定业务行序——同桶内按**业务批号**排序（重导换代理主键不改匹配顺序）。
+       * 与 `runMrp` 同口径的重放侧接线见报告 120 §遗留（`replayRun` 属第 7 项在跑批范围，本批不动）。
+       */
+      forecastBatchNoByBatch: batchNoById,
       /**
        * doc 33 · A-4：冲销窗口随运算参数下发（PRD 5.6.1 / 7.1）。
        * 历史参数行 / 未配置时两维都是 0 → `offsetDemand` 的候选集退化为同一个周桶，
@@ -471,6 +513,8 @@ export async function runMrp(deps: RunMrpDeps, input: RunMrpInput): Promise<RunT
           onHand: item.onHand,
           inTransit: item.inTransit,
           allocated: item.allocated,
+          // 批29 · 供应时点：有带日期批次的物料按期归期冲抵（该物料扁平在途不再重复计入）
+          supply: datedSupplyByMaterial.get(item.materialId),
           safetyStock: item.safetyStock,
           minOrderQty: material.minOrderQty,
           packMultiple: material.packMultiple,
@@ -596,6 +640,8 @@ export async function runMrp(deps: RunMrpDeps, input: RunMrpInput): Promise<RunT
         onHand: item.onHand,
         inTransit: item.inTransit,
         allocated: item.allocated,
+        // 批29 · 供应时点：与回灌轮同一份带日期供应（两处不得各算一套）
+        supply: datedSupplyByMaterial.get(item.materialId),
         safetyStock: item.safetyStock,
         minOrderQty: material.minOrderQty,
         packMultiple: material.packMultiple,
@@ -687,7 +733,9 @@ export async function runMrp(deps: RunMrpDeps, input: RunMrpInput): Promise<RunT
         onHand: item.onHand,
         inTransit: item.inTransit,
         allocated: item.allocated,
-        netRequirement: item.netRequirement,
+        // 批29 · 供应时点：净需求取期间合并结果（含带日期供应的冲抵），与建议量同一套口径——
+        // 否则会出现「毛 584 / 净 584 / 建议 84」的自相矛盾行（off 基准下两者逐值相同，仅供应时点/分期时不同）
+        netRequirement: periodLots.totalNetRequirement,
         safetyStock: item.safetyStock,
         suggestedQty: lock.suggestedQty,
         roundingBasis:
