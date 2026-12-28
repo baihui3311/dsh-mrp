@@ -8,6 +8,7 @@
  * - greeting：登录名来自现有会话状态（批16 口径），零新接口
  * - notice 红条与只读提示保留在原装屏之上（必要信息，批11 裁决）；批17 字体令牌与批14 纯度纪律不回退
  */
+import { useState } from 'react';
 import type { AgentAssistantNotice } from './agentModel';
 import { AssistantHomeScreen } from '@mrp/ui';
 
@@ -33,6 +34,7 @@ export function AgentEntryView({
   onRetryTools,
   overview = null,
 }: AgentEntryViewProps) {
+  const [sendError, setSendError] = useState<string | null>(null);
   return (
     /* 批22（doc 114）：KevinUI 原装屏接线——AssistantHomeScreen 中央区（contentOnly，去内嵌壳）
        + below 挂 AssistantOverviewScreen 真实数据卡；手写三件套全部退役（批13/19/20 形态作废）。
@@ -51,6 +53,11 @@ export function AgentEntryView({
             </button>
           ) : null}
         </div>
+      ) : null}
+      {sendError !== null ? (
+        <p role="alert" data-testid="agent-entry-send-error">
+          {sendError}
+        </p>
       ) : null}
       {!canAsk ? (
         <p className="ui-ov-small" role="status">当前许可为只读，AI 助手写操作不可用。</p>
@@ -75,7 +82,13 @@ export function AgentEntryView({
           { label: '导出缺料清单' },
         ]]}
         onSendMessage={(text) => {
-          if (canAsk) onSend(text);
+          // 批33 · C-02：发送走宿主真实链；链上异常在此显式暴露（不吞错、不伪成功）
+          if (!canAsk) return;
+          try {
+            onSend(text);
+          } catch (error) {
+            setSendError(error instanceof Error ? error.message : '发送失败，请稍后重试。');
+          }
         }}
       />
     </>

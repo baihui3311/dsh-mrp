@@ -191,7 +191,9 @@ describe('决策 4 · App.tsx 接线（前端组织常量必须已消失）', ()
     // 外壳拿到 orgContext（漏传 → 静默退回「只有徽标」，决策 4 失效）
     expect(CODE).toContain('orgContext={orgContext}');
     // 两屏吃派生组织（不是常量）
-    expect(CODE).toContain('<MRP02Setup orgId={orgId ?? \'\'}');
+    // 批33 · 任务 1：独立引导页退役——/setup 装配改为回总览（组织上下文供给不变，见其余断言）
+    expect(CODE).toContain('path="/setup"');
+    expect(CODE).toContain('Navigate to="/" replace');
     expect(CODE).toContain('<MRP03Runs orgId={orgId ?? \'\'}');
     // 清除示例数据也走派生组织，且组织未知时不发请求
     expect(CODE).toContain('purgeSampleAfterConfirm(setupApi, orgId,');

@@ -7,7 +7,7 @@
  * 令牌仍在）。根因是回调 props 全部可选、没传就静默 no-op 但按钮照样渲染。
  *
  * 本文件钉四件事：
- *  ① 装配机检：`App.tsx` 里七个回调**逐个存在**（缺任何一个判红）；
+ *  ① 装配机检：`App.tsx` 里六个回调**逐个存在**（onOpenSetup 已随批33 引导页退役）（缺任何一个判红）；
  *     反向探针：抹掉 `onLogout` → 判红；
  *  ② 登出行为：`logoutAndRedirect` 顺序钉「服务端 logout → 本地令牌清除 → 跳登录页」，
  *     且 api-client 层 `logout()` 必须真的清 `mrp.session.token`（不得只清前端不请服务端）；
@@ -21,7 +21,7 @@
  * **2026-12-16 换壳订正（S02 统一壳迁移第 1 批）+ 旧壳收口（第 2 批）**：`apps/preview` 的壳换成
  * `@mrp/ui-shell` 的 `MrpShell`；旧壳（`MRP05AppShell` / `AppShell`）**已退出装配路径**，
  * 源码按 docs/88「代码与样式不删」条款保留（该条款已加追加标注），**不再是活回退路径**。
- * ① 的区间定位改成两种壳标签都认（防的东西不变：七个回调逐个接线；抓手随装配点走。
+ * ① 的区间定位改成两种壳标签都认（防的东西不变：六个回调逐个接线；抓手随装配点走。
  * 旧壳标签那一支现在是**纯 robustness**，不是「回退路径待接线」——收口机检见 `sideWiring.test.ts`「旧壳零接线」）；
  * ③ 同时钉新旧两壳的禁用态：旧壳 `AppShell` 两条断言原样保留（保留源码的行为契约，
  * docs/88「代码与样式不删」），新壳 `MrpShell` 补两条同型断言（真实渲染）——
@@ -55,7 +55,7 @@ const SEVEN = [
   // 两份逻辑漂移没人发现）；断言跟着换成真实接线形状，**仍然要求"接了线"而不是"写了个箭头"**
   'onLogout={handleLogout}',
   'onOpenLicense={() =>',
-  'onOpenSetup={() =>',
+  // 批33 · 任务 1：onOpenSetup 退役（App 不传 → 壳按钮 disabled；引导入口=总览弹窗向导）
   'onPurgeSample={() =>',
   'onRequestTransfer={() =>',
 ] as const;
@@ -86,15 +86,15 @@ function stripComments(source: string): string {
     .join('\n');
 }
 
-/* ───────────── ① 装配机检：七个回调逐个接线 ───────────── */
+/* ───────────── ① 装配机检：六个回调逐个接线 ───────────── */
 
-describe('① 装配机检：七个顶栏回调在 App.tsx 逐个接线（缺一个判红）', () => {
+describe('① 装配机检：六个顶栏回调在 App.tsx 逐个接线（缺一个判红）', () => {
   function wiredCallbacks(appSrc: string): string[] {
     // docs/80：判定全部用**字面子串 + slice**（本文件正则字面量表现异常，见 docs/78 记录的教训：
     // 不与正则黑洞缠斗，换更稳的定位手法）
     const code = stripComments(appSrc);
     // 2026-12-16 换壳订正（S02 统一壳迁移第 1 批）：本入口的壳从 `MRP05AppShell` 换成
-    // `@mrp/ui-shell` 的 `MrpShell`。两种标签都认，是为了让「七个回调逐个接线」这条断言
+    // `@mrp/ui-shell` 的 `MrpShell`。两种标签都认，是为了让「六个回调逐个接线」这条断言
     // **在换壳前后都成立**（回调接线与用哪个壳无关）；两个都找不到时返回空数组 →
     // 正向断言 `toEqual(SEVEN)` 判红，不会解析空转成假绿。
     let at = code.indexOf('<MRP05AppShell');
@@ -108,7 +108,7 @@ describe('① 装配机检：七个顶栏回调在 App.tsx 逐个接线（缺一
     return SEVEN.filter((prop) => block.includes(prop));
   }
 
-  it('正向：七个回调全部在壳区间接线（<MrpShell>，换壳前为 <MRP05AppShell>）', () => {
+  it('正向：六个回调全部在壳区间接线（<MrpShell>，换壳前为 <MRP05AppShell>）', () => {
     expect(wiredCallbacks(APP_TSX)).toEqual([...SEVEN]);
   });
 
@@ -120,7 +120,7 @@ describe('① 装配机检：七个顶栏回调在 App.tsx 逐个接线（缺一
     const lineEnd = code.indexOf('\n', at);
     const corrupted = code.slice(0, lineStart) + code.slice(lineEnd + 1);
     expect(corrupted.length).toBeLessThan(code.length);
-    expect(wiredCallbacks(corrupted).length).toBe(6); // 七缺一
+    expect(wiredCallbacks(corrupted).length).toBe(5); // 六缺一（onOpenSetup 已退役）
   });
 });
 

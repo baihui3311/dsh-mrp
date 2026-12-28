@@ -68,15 +68,21 @@ try:
     edit('apps/personal/test/openApiTokens.test.ts',
      ("const KEYPORTAL_LICENSE_SRC = readFileSync(resolve(REPO, 'apps/key-portal/server/license.ts'), 'utf8');\n", ''),
      ("    expect(KEYPORTAL_LICENSE_SRC).toContain(\"'open-api'\");\n", "    // doc 86 · 开源子集：key-portal 对照断言剔除（不在 staging）\n"))
-    edit('apps/preview/test/setupIncomplete.test.ts',
-     ("const KPT_APP_SRC = readFileSync(join(REPO, 'apps/key-portal/web/src/App.tsx'), 'utf8');\n", ''),
-     ("""  it('KPT 不传 setupIncomplete（缺省 false，不误报）', () => {
+    # 批33 · 任务 1：setupIncomplete.test 改写为「常驻条退役 + 个人进度弹窗接管」机检——
+    # 两种形态都合法：旧形状（KPT 对照断言）按下行剔除；新形状（批33 describe 在场）直接跳过。
+    _si_t = (DST / 'apps/preview/test/setupIncomplete.test.ts').read_text()
+    if "describe('批33 · 任务 1" in _si_t:
+        print('✔ apps/preview/test/setupIncomplete.test.ts（批33 新形状，跳过）')
+    else:
+        edit('apps/preview/test/setupIncomplete.test.ts',
+         ("const KPT_APP_SRC = readFileSync(join(REPO, 'apps/key-portal/web/src/App.tsx'), 'utf8');\n", ''),
+         ("""  it('KPT 不传 setupIncomplete（缺省 false，不误报）', () => {
     expect(KPT_APP_SRC).not.toContain('setupIncomplete');
     expect(KPT_APP_SRC).toContain('<MrpShell');
   });
 
 """,
-      "  // doc 86 · 开源子集：KPT 不在 staging，其对照断言剔除（个人版装配断言保留）\n"))
+          "  // doc 86 · 开源子集：KPT 不在 staging，其对照断言剔除（个人版装配断言保留）\n"))
     edit('apps/preview/test/unauthorizedRedirect.test.ts',
      ("const KPT_APP_SRC = readFileSync(join(REPO, 'apps/key-portal/web/src/App.tsx'), 'utf8');\nconst KPT_API_SRC = readFileSync(join(REPO, 'apps/key-portal/web/src/api.ts'), 'utf8');\n", ''),
      ("""  it('KPT 侧不注册也不调用该钩子（KPT 使用自己的 api.ts，未用 createApiClient）', () => {

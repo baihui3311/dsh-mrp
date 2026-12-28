@@ -162,9 +162,12 @@ describe('docs/83 · 装配层必须传「不传即静默失效」的 props', ()
       expect.arrayContaining(['onToggleTheme', 'onLogout', 'onPurgeSample']),
     );
     // 新壳：同样三个位置沿用 `=== undefined` 判禁用（清除示例数据另叠加许可三态条件）
+    // 批33 · 任务 1：onOpenSetup 退役（App 不再传 → 壳按钮恒 disabled）——从静默失效清单撤除
     expect(gatingPropsOf('packages/ui-shell/src/MrpShell.tsx')).toEqual(
-      expect.arrayContaining(['onToggleTheme', 'onOpenSetup', 'onPurgeSample']),
+      expect.arrayContaining(['onToggleTheme', 'onPurgeSample']),
     );
+    const appSrc = readFileSync(join(REPO, 'apps/preview/src/App.tsx'), 'utf8');
+    expect(appSrc).not.toContain('onOpenSetup=');
     // 且新壳必须真的被 `it.each` 那张表覆盖到（否则判据 C 只对测试自己生效）
     const tabled = new Set(SCREENS.map((s) => s.component));
     expect(tabled.has('MrpShell')).toBe(true);
@@ -218,6 +221,9 @@ describe('docs/83 · 装配层必须传「不传即静默失效」的 props', ()
 
   it('反向探针④：豁免注释必须真的生效（乱写不算）', () => {
     expect(omittedOkSet().has('MRP17ErpAdapter.permissions')).toBe(false);
-    expect(APP_SRC).not.toMatch(/prop-omitted-ok:/); // 当前装配无豁免：任何豁免都必须显式书写并带理由
+    // 批33 · 任务 1 起：已知豁免恰好一条（MrpShell.onOpenSetup——独立引导页退役，
+    // App 不传该 prop，壳按钮恒 disabled；个人引导走总览弹窗向导）
+    expect([...omittedOkSet()]).toEqual(['MrpShell.onOpenSetup']);
+    expect(APP_SRC.match(/prop-omitted-ok:/g)?.length).toBe(1);
   });
 });

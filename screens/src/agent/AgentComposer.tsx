@@ -81,6 +81,7 @@ export function AgentComposer({
       title="Enter 发送 · Shift+Enter 换行"
     >
       <ChatComposer
+        voiceEnabled={false} // 批33 · C-03：未对接真实转写——隐藏录音演示（假文稿）
         placeholder={placeholder}
         models={[COMPOSER_MODEL]}
         apps={[]}

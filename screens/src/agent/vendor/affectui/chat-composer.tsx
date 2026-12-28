@@ -44,6 +44,11 @@ export type ChatComposerProps = {
   loadMs?: number;
   /** Demo transcript that appears word by word while recording – replace with live speech-to-text */
   dictation?: string;
+  /**
+   * 批33 · C-03：录音演示开关。源组件的录音文稿是**演示假文稿**（未对接真实转写）——
+   * 宿主传 false 隐藏录音入口（不产假文字）；缺省 true = 原装行为不变（等值前提）。
+   */
+  voiceEnabled?: boolean;
   onSend?: (message: string, details: { model: string }) => void;
   onModelChange?: (model: ChatModel) => void;
   /** The plus button only reports the click – open your own file or folder picker here */
@@ -91,6 +96,7 @@ export function ChatComposer({
   models = defaultModels,
   loadMs = 1300,
   dictation = "Draft a short update for the team about this week's progress",
+  voiceEnabled = true,
   onSend,
   onModelChange,
   onAttach,
@@ -428,6 +434,7 @@ export function ChatComposer({
               </span>
             </button>
             )}
+            {voiceEnabled ? (
             <button
               type="button"
               className="ui-chat-composer__icon-btn"
@@ -438,6 +445,19 @@ export function ChatComposer({
                 <MicIcon />
               </span>
             </button>
+            ) : (
+            <button
+              type="button"
+              className="ui-chat-composer__icon-btn"
+              aria-label="语音输入未开放"
+              title="语音输入未开放"
+              disabled
+            >
+              <span className="ui-chat-composer__icon">
+                <MicIcon />
+              </span>
+            </button>
+            )}
             <button
               type="button"
               className="ui-chat-composer__send"

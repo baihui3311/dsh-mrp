@@ -32,12 +32,13 @@ import {
   type SessionInfo,
 } from '@mrp/api-client';
 import { AlertDialog, businessErrorMessage } from '@mrp/ui';
+import { OnboardingWizardDialog } from './OnboardingWizardDialog';
+// prop-omitted-ok: MrpShell.onOpenSetup 批33 · 任务 1：独立引导页退役——App 不传该 prop，
+// 壳上的引导入口按钮恒 disabled（个人引导改走总览弹窗向导 OnboardingWizardDialog）。
 import { buildOrgContext } from './orgContext';
 import { CurrentPlansRoute, PlansOrgIdContext } from './CurrentPlansRoute';
-import { AGENT_ENTRY_PATH, agentSessionIdFromPath, agentSessionPath } from './agentRouting';
 import {
   applyTheme,
-  deriveSetupIncomplete,
   installUnauthorizedRedirect,
   logoutAndRedirect,
   nextTheme,
@@ -45,6 +46,7 @@ import {
   readTheme,
   type ThemeName,
 } from './routeActions';
+import { AGENT_ENTRY_PATH, agentSessionIdFromPath, agentSessionPath } from './agentRouting';
 // 版本口径从许可快照派生（docs/60），不再用写死常量
 import {
   deriveEdition,
@@ -60,7 +62,7 @@ import {
   AUTH04LicenseImport,
   MRP01Login,
   MRP01Setup,
-  MRP02Setup,
+
   MRP03Runs,
   MRP04Plans,
   MRP06Materials,
@@ -279,7 +281,6 @@ function Shell({ editionState }: { readonly editionState: EditionState }) {
   const [theme, setTheme] = useState<ThemeName>(() => readTheme());
   const [sampleDataLoaded, setSampleDataLoaded] = useState(false);
   /* item 27 · E：引导未完成常驻条（由 setupApi.getProgress() 派生；取不到不误报，缺省 false） */
-  const [setupIncomplete, setSetupIncomplete] = useState(false);
   /* item 27 · F：清除示例数据改为统一 AlertDialog（不再使用原生 window.confirm） */
   const [purgeConfirmOpen, setPurgeConfirmOpen] = useState(false);
   const [purgeError, setPurgeError] = useState<string | null>(null);
@@ -353,7 +354,6 @@ function Shell({ editionState }: { readonly editionState: EditionState }) {
   useEffect(() => {
     if (orgId === null) {
       setSampleDataLoaded(false);
-      setSetupIncomplete(false);
       return;
     }
     let alive = true;
@@ -362,14 +362,12 @@ function Shell({ editionState }: { readonly editionState: EditionState }) {
       .then((p) => {
         if (!alive) return;
         setSampleDataLoaded(p.sampleDataLoaded === true);
-        // item 27 · E：同一份进度回包里派生引导常驻条，不额外发请求（不与单例取数重复）
-        setSetupIncomplete(deriveSetupIncomplete(p));
+        // 批33 · 任务 1：独立引导页退役——引导常驻横幅随之撤除（组织就绪仍由本取数驱动
+        // sampleDataLoaded；个人引导改走 /setup/progress/user 弹窗向导，底层校验/清理保护不删）
       })
       .catch(() => {
         if (alive) {
           setSampleDataLoaded(false);
-          // 取不到进度不误报「未完成」，保持既有缺省行为（登记取舍见 docs/103）
-          setSetupIncomplete(false);
         }
       });
     return () => {
@@ -472,7 +470,6 @@ function Shell({ editionState }: { readonly editionState: EditionState }) {
       theme={theme}
       onNavigate={(to) => navigate(to)}
       onOpenLicense={() => navigate('/license/status')}
-      onOpenSetup={() => navigate('/setup')}
       onRequestTransfer={() => navigate('/license/transfer')}
       onToggleTheme={() => setTheme((t) => nextTheme(t))}
       onLogout={handleLogout}
@@ -484,7 +481,6 @@ function Shell({ editionState }: { readonly editionState: EditionState }) {
         setPurgeConfirmOpen(true);
       }}
       sampleDataLoaded={sampleDataLoaded}
-      setupIncomplete={setupIncomplete}
     >
       {/*
         决策 4「切换后查询与运算重新绑定」：`key={orgId}` 让组织一变就**重挂整棵子树**，
@@ -504,7 +500,8 @@ function Shell({ editionState }: { readonly editionState: EditionState }) {
         {/* doc 68：默认入口与会话中都在壳内（rail 的「AI 助手」项由 buildMrpNavItems 提供） */}
         <Route path="/" element={agentElement} />
         <Route path="/agent/sessions/:sessionId" element={agentElement} />
-        <Route path="/setup" element={<MRP02Setup orgId={orgId ?? ''} setupApi={setupApi} />} />
+        {/* 批33 · 任务 1：独立引导页退役——旧书签回 AI 总览（向导在总览弹；首账号创建走 /setup-account 保留） */}
+        <Route path="/setup" element={<Navigate to="/" replace />} />
         <Route
           path="/runs"
           element={<MRP03Runs orgId={orgId ?? ''} runsApi={runsApi} canSaveParameters={false} />}
@@ -689,6 +686,8 @@ function Shell({ editionState }: { readonly editionState: EditionState }) {
         </p>
       ) : null}
     </AlertDialog>
+      {/* 批33 · 任务 2：首页插画弹窗向导（未开始才弹；关闭后不再打扰；组织就绪由组织级接口单独管） */}
+      <OnboardingWizardDialog onClose={() => undefined} />
     </>
   );
 }
