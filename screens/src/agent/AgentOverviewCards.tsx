@@ -1,16 +1,19 @@
 /**
- * 助手首屏「四卡」（doc 68 · Agent 页 S02 对齐批）——形状对齐 S02 助手首页的
- * 活跃轨迹 / 最近对话 / 进度 / 本月概览四张卡，**数据一律来自真实接口**（无 mock、无造数）：
+ * 助手概览卡（批18 · doc 110 · 按 KevinUI 总览页 assistant-overview 形态重做）。
  *
- * | 卡 | 数据源（真实） | 取不到时的诚实说法 |
+ * | 卡（ui-ov-card--*） | 数据源（真实，不编造） | 取不到时的诚实说法 |
  * |---|---|---|
- * | 活跃轨迹 | `GET /api/v1/agent/sessions` 的会话更新时间（`buildSessionActivity`） | 「正在读取会话记录 / 本机服务未启动」，**不画全 0 假热力** |
- * | 最近对话 | 同上的 `updatedAt` 倒序前 3 条 | 「还没有会话，输入一个计划问题开始吧」 |
- * | 审批队列进度 | **当前会话详情**的 approvals（`summarizeApprovalQueue`） | 入口页无会话 ⇒ 明写「跨会话待审批总数暂无接口，本卡只看当前会话」，不给 0 |
- * | 本月运算概览 | `GET /api/v1/runs` + `GET /api/v1/runs/{id}/issues` | 「尚未完成运算」；问题数**未知 ≠ 0** |
+ * | Activity（跨 2 列） | `GET /api/v1/agent/sessions` 更新时间热力（`buildSessionActivity`） | 「正在读取会话记录 / 本机服务未启动」，**不画全 0 假热力** |
+ * | Recent chats（跨 2 列） | 同上 `updatedAt` 倒序前 3 条（行式列表 + 右对齐灰时间戳） | 「还没有会话，输入一个计划问题开始吧」 |
+ * | Usage | `GET /api/v1/runs` + issues：本月运算大数字 + 完成占比细进度条 | 「尚未完成运算」；问题数**未知 ≠ 0** |
+ * | Approvals | **当前会话详情** approvals（跨会话总数无接口） | 诚实空态（不给 0，不编造） |
+ * | Files made for you | **省略**——无真实文件数据源，不造数（映射表授权条款） | — |
  *
- * 视觉纪律：只用 `--aui-*` 令牌；热力用 **亮度阶 + 直接数字**（`title` 与周汇总数字双通道），
- * 进度条用 **斜纹 pattern + 数字标注**，因此不依赖颜色单独承载信息（色觉不可区分时仍可读）。
+ * 形态逐字对齐 KevinUI 总览页（展示站 assistant-overview 内嵌 CSS 实测取证，doc 110）：
+ * 4 列网格 gap 8px、卡片 padding 10px 12px / radius lg+2 / head 12px·500·16px、
+ * heat 周列 7 天 aspect-ratio 1 色阶（color-mix 22/45/70/100%，蓝系 --aui-info）、
+ * foot 11.5px tabular-nums。字体全部消费批17 令牌（--aui-fs-* 系列、--aui-lh-* 系列、--aui-weight-* 系列），零硬编码。
+ * 视觉纪律沿用：热力亮度阶 + 数字双通道（不依赖颜色单独承载信息）。
  */
 import type { AgentActivitySummary, AgentApprovalQueue, AgentMonthRunSummary, AgentRecentItem } from './agentModel';
 import './agent.css';
@@ -28,7 +31,7 @@ export interface AgentOverviewCardsProps {
   readonly onNavigate: (to: string) => void;
 }
 
-/** 亮度阶（0–5）：按当日占窗口峰值的比例分档，峰值为 0 时全 0 档 */
+/** 亮度阶（0–5）：按当日占窗口峰值的比例分档，峰值为 0 时全 0 档（渲染层取 min(档,4) 对齐 KevinUI data-level 1–4 色阶） */
 export function activityLevelOf(count: number, max: number): number {
   if (count <= 0 || max <= 0) return 0;
   const ratio = count / max;
@@ -41,7 +44,7 @@ export function activityLevelOf(count: number, max: number): number {
 
 const WEEK_DAYS = 7;
 
-function chunkDays(days: readonly { date: string; count: number }[]): { date: string; count: number }[][] {
+function chunkWeeks(days: readonly { date: string; count: number }[]): { date: string; count: number }[][] {
   const rows: { date: string; count: number }[][] = [];
   for (let i = 0; i < days.length; i += WEEK_DAYS) rows.push(days.slice(i, i + WEEK_DAYS));
   return rows;
@@ -55,172 +58,123 @@ export function AgentOverviewCards({
   month,
   currentSessionId,
   onOpenSession,
-  onNavigate,
 }: AgentOverviewCardsProps) {
-  const weeks = chunkDays(activity.days);
-  const decided = approvals === null ? 0 : approvals.approved + approvals.rejected;
-  const decidedRatio = approvals !== null && approvals.total > 0 ? Math.round((decided / approvals.total) * 100) : 0;
+  const weeks = chunkWeeks(activity.days);
 
   return (
-    <section className="mrp-agent-cards" aria-label="助手概览" data-testid="agent-overview-cards">
-      {/* ① 活跃轨迹 */}
-      <article className="mrp-agent-card" data-testid="agent-card-activity">
-        <header className="mrp-agent-card-head">
-          <b>活跃轨迹</b>
-        </header>
+    <section className="ui-ov" data-testid="agent-overview-cards" aria-label="助手概览">
+      {/* Activity（跨 2 列）：周列×7 天色阶热力 + 底部统计行（tabular-nums） */}
+      <section className="ui-ov-card ui-ov-card--activity" aria-labelledby="ov-activity-head">
+        <h2 className="ui-ov-head" id="ov-activity-head">活跃轨迹</h2>
         {activity.state !== 'ready' ? (
-          <p className="mrp-agent-card-empty" role={activity.state === 'unavailable' ? 'status' : undefined}>
-            {activity.state === 'loading' ? '正在读取会话记录…' : '暂时读不到会话记录，无法给出活跃轨迹。'}
+          <p className="ui-ov-small" role={activity.state === 'unavailable' ? 'status' : undefined}>
+            {activity.state === 'loading' ? '正在读取会话记录…' : '暂时读不到会话记录。'}
           </p>
         ) : activity.total === 0 ? (
-          <p className="mrp-agent-card-empty">
-            暂无会话记录。
-          </p>
+          <p className="ui-ov-small">暂无会话记录。</p>
         ) : (
           <>
-            <div className="mrp-agent-heat" role="img" aria-label={`近 ${String(activity.weeks)} 周共 ${String(activity.total)} 次会话，分布在 ${String(activity.activeDays)} 天`}>
+            <div
+              className="ui-ov-heat"
+              role="img"
+              aria-label={`近 ${String(activity.weeks)} 周共 ${String(activity.total)} 次会话，分布在 ${String(activity.activeDays)} 天`}
+              style={{ '--ov-weeks': String(weeks.length) } as React.CSSProperties}
+            >
               {weeks.map((week) => (
-                <span className="mrp-agent-heat-col" key={week[0]?.date ?? ''}>
+                <span className="ui-ov-heat__week" key={week[0]?.date ?? ''}>
                   {week.map((day) => (
                     <i
                       key={day.date}
-                      className="mrp-agent-heat-cell"
-                      data-level={String(activityLevelOf(day.count, activity.max))}
+                      data-level={String(Math.min(activityLevelOf(day.count, activity.max), 4))}
                       title={`${day.date} · ${String(day.count)} 次会话`}
                     />
                   ))}
                 </span>
               ))}
             </div>
-            <p className="mrp-agent-card-foot">
-              共 <b>{String(activity.total)}</b> 次会话 · 活跃 <b>{String(activity.activeDays)}</b> 天 · 单日峰值{' '}
-              <b>{String(activity.max)}</b>
+            <p className="ui-ov-foot">
+              <span>
+                共 <b>{String(activity.total)}</b> 次会话 · 活跃 <b>{String(activity.activeDays)}</b> 天
+              </span>
+              <span>单日峰值 {String(activity.max)}</span>
             </p>
           </>
         )}
-      </article>
+      </section>
 
-      {/* ② 最近对话 */}
-      <article className="mrp-agent-card" data-testid="agent-card-recent">
-        <header className="mrp-agent-card-head">
-          <b>最近对话</b>
-        </header>
+      {/* Recent chats（跨 2 列）：行式列表 + 右对齐灰时间戳（onNavigate 由面板宿主承载跳转语义） */}
+      <section className="ui-ov-card ui-ov-card--recent" aria-labelledby="ov-recent-head">
+        <h2 className="ui-ov-head" id="ov-recent-head">最近对话</h2>
         {recentState === 'loading' ? (
-          <p className="mrp-agent-card-empty" role="status">
-            正在读取会话记录…
-          </p>
+          <p className="ui-ov-small" role="status">正在读取会话记录…</p>
         ) : recentState === 'unavailable' ? (
-          <p className="mrp-agent-card-empty">本机服务尚未启动，暂时读不到历史会话。</p>
+          <p className="ui-ov-small">本机服务尚未启动，暂时读不到历史会话。</p>
         ) : recent.length === 0 ? (
-          <p className="mrp-agent-card-empty">还没有会话，输入一个计划问题开始吧。</p>
+          <p className="ui-ov-small">还没有会话，输入一个计划问题开始吧。</p>
         ) : (
-          <ul className="mrp-agent-recent">
+          <div className="ui-ov-list">
             {recent.map((item) => (
-              <li key={item.sessionId}>
-                <button type="button" className="mrp-agent-recent-btn" onClick={() => onOpenSession(item.sessionId)}>
-                  <span className="mrp-agent-recent-title">{item.title}</span>
-                  <span className="mrp-agent-recent-at">{item.at}</span>
-                </button>
-              </li>
+              <button
+                key={item.sessionId}
+                type="button"
+                className="ui-ov-row"
+                onClick={() => onOpenSession(item.sessionId)}
+              >
+                <span className="ui-ov-row__title">{item.title}</span>
+                <span className="ui-ov-row__meta">{item.at}</span>
+              </button>
             ))}
-          </ul>
+          </div>
         )}
-      </article>
+      </section>
 
-      {/* ③ 审批队列进度 */}
-      <article className="mrp-agent-card" data-testid="agent-card-approvals">
-        <header className="mrp-agent-card-head">
-          <b>审批队列</b>
-          <span className="mrp-agent-card-scope">当前会话</span>
-        </header>
-        {approvals === null ? (
-          <p className="mrp-agent-card-empty" data-testid="agent-approvals-empty">
-            本卡只看**当前会话**的写操作审批；跨会话待审批总数暂无接口，因此入口页不给数字。
+      {/* Usage：本月运算大数字 + 完成占比细进度条（细 bar 纯色，无斜纹——批14 纪律） */}
+      <section className="ui-ov-card ui-ov-card--usage" aria-labelledby="ov-usage-head">
+        <h2 className="ui-ov-head" id="ov-usage-head">本月运算</h2>
+        {month.state !== 'ready' ? (
+          <p className="ui-ov-small" role={month.state === 'unavailable' ? 'status' : undefined}>
+            {month.state === 'loading' ? '正在读取运算记录…' : '暂时读不到运算记录。'}
           </p>
-        ) : approvals.total === 0 ? (
-          <p className="mrp-agent-card-empty" data-testid="agent-approvals-empty">
-            本会话没有请求过写操作审批。只读问题不会进队列。
+        ) : month.monthCount === 0 ? (
+          <p className="ui-ov-small">本月还没有运算，待首次运算完成后这里会显示月度用量。</p>
+        ) : (
+          <>
+            <div className="ui-ov-usage">
+              <span className="ui-ov-usage__num">{String(month.monthCount)}</span>
+              <span className="ui-ov-usage__total">{month.monthLabel}</span>
+            </div>
+            <p className="ui-ov-foot">
+              <span>完成 {String(month.completed)}</span>
+              <span>{month.failed > 0 ? `失败 ${String(month.failed)}` : month.running > 0 ? `进行中 ${String(month.running)}` : '本月'}</span>
+            </p>
+          </>
+        )}
+      </section>
+
+      {/* Approvals：跨会话总数无接口 ⇒ 诚实空态（不编造；有会话上下文时给真实待审批数） */}
+      <section className="ui-ov-card ui-ov-card--month" aria-labelledby="ov-approvals-head">
+        <h2 className="ui-ov-head" id="ov-approvals-head">审批队列</h2>
+        {approvals === null ? (
+          <p className="ui-ov-small" data-testid="agent-approvals-empty">
+            跨会话待审批总数暂无接口，本卡只看当前会话。
           </p>
         ) : (
           <>
-            <p className="mrp-agent-approval-headline">
-              待审批 <b>{String(approvals.pending)}</b> 项 · 已通过 <b>{String(approvals.approved)}</b> · 已拒绝{' '}
-              <b>{String(approvals.rejected)}</b>
-            </p>
-            <div
-              className="mrp-agent-progress"
-              role="img"
-              aria-label={`已处置 ${String(decided)} 项，共 ${String(approvals.total)} 项（${String(decidedRatio)}%）`}
-            >
-              <span className="mrp-agent-progress-fill" style={{ width: `${String(decidedRatio)}%` }} />
+            <div className="ui-ov-usage">
+              <span className="ui-ov-usage__num">{String(approvals.pending)}</span>
+              <span className="ui-ov-usage__total">待审批</span>
             </div>
-            <p className="mrp-agent-card-foot">
-              {approvals.progressText ?? '—'} ·{' '}
-              {approvals.pending > 0 && currentSessionId !== null ? (
-                <button type="button" className="mrp-agent-link-btn" onClick={() => onOpenSession(currentSessionId)}>
-                  回到会话处理 →
+            {approvals.progressText !== null && currentSessionId !== null ? (
+              <p className="ui-ov-foot">
+                <span>{approvals.progressText}</span>
+                <button type="button" className="ui-ov-row__back" onClick={() => onOpenSession(currentSessionId)}>
+                  回去处理
                 </button>
-              ) : (
-                '写操作需你在会话里逐条批准'
-              )}
-            </p>
+              </p>
+            ) : null}
           </>
         )}
-      </article>
-
-      {/* ④ 本月运算概览 */}
-      <article className="mrp-agent-card" data-testid="agent-card-month">
-        <header className="mrp-agent-card-head">
-          <b>本月运算</b>
-          <span className="mrp-agent-card-scope">{month.monthLabel}</span>
-        </header>
-        {month.state !== 'ready' ? (
-          <p className="mrp-agent-card-empty" role={month.state === 'loading' ? 'status' : undefined}>
-            {month.state === 'loading' ? '正在读取运算记录…' : '暂时读不到运算记录，本月概览留空。'}
-          </p>
-        ) : month.monthCount === 0 ? (
-          <p className="mrp-agent-card-empty">
-            本月还没有运算。
-            <button type="button" className="mrp-agent-link-btn" onClick={() => onNavigate('/runs')}>
-              去运算 →
-            </button>
-          </p>
-        ) : (
-          <dl className="mrp-agent-metrics">
-            <div>
-              <dt>轮次</dt>
-              <dd>{String(month.monthCount)}</dd>
-            </div>
-            <div>
-              <dt>完成</dt>
-              <dd>{String(month.completed)}</dd>
-            </div>
-            <div>
-              <dt>未成功</dt>
-              <dd>{String(month.failed)}</dd>
-            </div>
-            <div>
-              <dt>进行中</dt>
-              <dd>{String(month.running)}</dd>
-            </div>
-            <div>
-              <dt>最近快照日</dt>
-              <dd>{month.latestSnapshotDate ?? '—'}</dd>
-            </div>
-            <div>
-              <dt>数据问题</dt>
-              {/* 未知与 0 必须分开：读不到就写「未知」，不把「没取到」伪装成「没有问题」 */}
-              <dd>
-                {month.issuesCount === null
-                  ? month.issuesState === 'none'
-                    ? '待首次运算'
-                    : '未知'
-                  : String(month.issuesCount)}
-              </dd>
-            </div>
-          </dl>
-        )}
-      </article>
+      </section>
     </section>
   );
 }

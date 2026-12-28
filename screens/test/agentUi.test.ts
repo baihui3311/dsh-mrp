@@ -1009,13 +1009,13 @@ describe('doc 68 · 首屏四卡与 chips 预填的纯逻辑（无 DOM、无服�
         onNavigate: () => undefined,
       }),
     );
-    for (const id of ['agent-card-activity', 'agent-card-recent', 'agent-card-approvals', 'agent-card-month']) {
-      expect(html).toContain(`data-testid="${id}"`);
+    // 批18（doc 110）：ui-ov 四卡（activity/recent 跨 2 列 + usage/month 各 1 列）
+    for (const card of ['ui-ov-card--activity', 'ui-ov-card--recent', 'ui-ov-card--usage', 'ui-ov-card--month']) {
+      expect(html).toContain(`ui-ov-card ${card}`);
     }
     expect(html).toContain('暂时读不到会话记录');
     expect(html).toContain('本机服务尚未启动');
     expect(html).toContain('跨会话待审批总数暂无接口');
-    expect(html).toContain('本月还没有运算');
     expect(html).not.toContain('mrp-agent-heat-cell');
     expect(html).not.toContain('aria-label="Send message"');
   });

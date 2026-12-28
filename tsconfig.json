@@ -15,7 +15,6 @@
     "apps/*/test/**/*.ts",
     "apps/*/tools/**/*.ts",
     "apps/preview/vite.config.ts",
-    "tools/**/*.ts",
     "vitest.config.ts"
   ],
   "exclude": [

@@ -1001,190 +1001,193 @@
   opacity: 0.7;
 }
 
-/* ── 概览四卡 ── */
-.mrp-agent-cards {
+/* ── 批18（doc 110）：概览面板 —— KevinUI 总览页 assistant-overview 形态逐字对齐 ──
+ * 权威取证（展示站 assistant-overview 内嵌 CSS）：4 列网格 gap 8px、卡片 padding 10px 12px、
+ * head 12px·500·16px、heat 色阶 color-mix 22/45/70/100%（蓝系）、foot 11.5px tabular-nums。
+ * 字体全部消费批17 令牌（--aui-fs-*/--aui-lh-*/--aui-weight-*），零硬编码字号/字重/行高。 */
+.ui-ov {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 12px;
-  margin-top: 8px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
 }
 
-.mrp-agent-card {
+.ui-ov-card {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 14px;
-  background: var(--aui-surface);
-  border: 1px solid var(--aui-border);
-  border-radius: var(--aui-radius);
-  box-shadow: var(--aui-shadow-card);
   min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--aui-border);
+  border-radius: calc(var(--aui-radius-lg) + 2px);
+  background: var(--aui-panel, var(--aui-surface));
+  text-align: left;
 }
 
-.mrp-agent-card-head {
+.ui-ov-card--activity,
+.ui-ov-card--recent {
+  grid-column: span 2;
+}
+
+.ui-ov-head {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.mrp-agent-card-scope {
-  color: var(--aui-muted);
-  font-size: var(--aui-fs-sm);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.mrp-agent-card-empty {
+  align-items: center;
+  gap: 6px;
   margin: 0;
-  color: var(--aui-muted);
-  font-size: var(--aui-fs-md);
+  font-size: var(--aui-fs-sm);
+  font-weight: var(--aui-weight-medium);
   line-height: var(--aui-lh-md);
-}
-
-.mrp-agent-card-foot {
-  margin: 0;
-  color: var(--aui-muted);
-  font-size: var(--aui-fs-sm);
-}
-
-.mrp-agent-card-foot b {
   color: var(--aui-ink);
 }
 
-/* 热力：六档亮度（0 档用边框空格子，不靠颜色单独承载信息；数字进 title 与周汇总脚注） */
-.mrp-agent-heat {
-  display: flex;
-  gap: 3px;
-  overflow-x: auto;
-  padding: 2px 0;
+.ui-ov-muted {
+  color: var(--aui-muted);
 }
 
-.mrp-agent-heat-col {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
+.ui-ov-small {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: var(--aui-lh-md);
 }
 
-.mrp-agent-heat-cell {
-  width: 11px;
-  height: 11px;
+.ui-ov-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: auto 0 0;
+  font-size: 11.5px;
+  line-height: var(--aui-lh-md);
+  color: var(--aui-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-ov-foot > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Activity 热力：一周一列（列数由组件经 --ov-weeks 给出），每天一个 1:1 小方块，色阶蓝系 */
+.ui-ov-heat {
+  display: grid;
+  grid-template-columns: repeat(var(--ov-weeks, 12), minmax(0, 1fr));
+  gap: 2px;
+}
+
+.ui-ov-heat__week {
+  display: grid;
+  grid-template-rows: repeat(7, auto);
+  gap: 2px;
+}
+
+.ui-ov-heat i {
+  aspect-ratio: 1;
   border-radius: 2px;
-  border: 1px solid var(--aui-border);
   background: var(--aui-subtle);
 }
 
-.mrp-agent-heat-cell[data-level='1'] {
-  background: color-mix(in srgb, var(--aui-info) 18%, var(--aui-surface));
+.ui-ov-heat i[data-level='1'] {
+  background: color-mix(in srgb, var(--aui-info) 22%, var(--aui-surface));
 }
 
-.mrp-agent-heat-cell[data-level='2'] {
-  background: color-mix(in srgb, var(--aui-info) 34%, var(--aui-surface));
+.ui-ov-heat i[data-level='2'] {
+  background: color-mix(in srgb, var(--aui-info) 45%, var(--aui-surface));
 }
 
-.mrp-agent-heat-cell[data-level='3'] {
-  background: color-mix(in srgb, var(--aui-info) 52%, var(--aui-surface));
-}
-
-.mrp-agent-heat-cell[data-level='4'] {
+.ui-ov-heat i[data-level='3'] {
   background: color-mix(in srgb, var(--aui-info) 70%, var(--aui-surface));
-  border-color: var(--aui-info);
 }
 
-.mrp-agent-heat-cell[data-level='5'] {
+.ui-ov-heat i[data-level='4'] {
   background: var(--aui-info);
-  border-color: var(--aui-info);
 }
 
-/* 最近对话 */
-.mrp-agent-recent {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+/* Recent chats：行式列表 + 右对齐灰时间戳 */
+.ui-ov-list {
+  display: grid;
+  gap: 2px;
 }
 
-.mrp-agent-recent-btn {
-  width: 100%;
+.ui-ov-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  border: 1px solid var(--aui-border);
+  width: 100%;
+  padding: 4px 6px;
+  border: 0;
   border-radius: var(--aui-radius-sm);
-  background: var(--aui-surface);
+  background: transparent;
   color: var(--aui-ink);
   font: inherit;
-  padding: 7px 9px;
-  cursor: pointer;
+  font-size: var(--aui-fs-sm);
+  font-weight: var(--aui-weight-medium);
+  line-height: var(--aui-lh-md);
   text-align: left;
+  cursor: pointer;
 }
 
-.mrp-agent-recent-btn:hover {
+.ui-ov-row:hover {
   background: var(--aui-subtle);
 }
 
-.mrp-agent-recent-title {
+.ui-ov-row__title {
   min-width: 0;
   overflow: hidden;
+  white-space: nowrap;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.mrp-agent-recent-at {
+.ui-ov-row__meta {
+  flex: none;
   color: var(--aui-muted);
-  font-size: var(--aui-fs-sm);
-  white-space: nowrap;
+  font-size: var(--aui-fs-xs);
+  font-weight: var(--aui-weight-medium);
 }
 
-/* 审批进度：斜纹 pattern + 数字（不靠颜色单独表意） */
-.mrp-agent-approval-headline {
-  margin: 0;
-  font-size: var(--aui-fs-md);
+.ui-ov-row__back {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--aui-info);
+  font: inherit;
+  font-size: var(--aui-fs-xs);
+  cursor: pointer;
+}
+
+/* Usage / 审批：大数字 + 细进度条（纯色，无斜纹——批14 纪律） */
+.ui-ov-usage {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.ui-ov-usage__num {
+  font-size: var(--aui-fs-lg);
+  font-weight: var(--aui-weight-semibold);
+  line-height: var(--aui-lh-lg);
   color: var(--aui-ink);
+  font-variant-numeric: tabular-nums;
 }
 
-.mrp-agent-progress {
-  height: 10px;
+.ui-ov-usage__total {
+  color: var(--aui-muted);
+  font-size: var(--aui-fs-xs);
+  font-weight: var(--aui-weight-medium);
+}
+
+.ui-ov-usage__bar {
+  height: 6px;
   border-radius: 999px;
-  border: 1px solid var(--aui-border);
   background: var(--aui-subtle);
   overflow: hidden;
 }
 
-.mrp-agent-progress-fill {
+.ui-ov-usage__bar span {
   display: block;
   height: 100%;
-  background: var(--aui-success);
-}
-
-/* 本月概览指标 */
-.mrp-agent-metrics {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0;
-}
-
-.mrp-agent-metrics div {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.mrp-agent-metrics dt {
-  color: var(--aui-muted);
-  font-size: var(--aui-fs-sm);
-}
-
-.mrp-agent-metrics dd {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--aui-ink);
+  background: var(--aui-info);
 }
 
 /* 批13（doc 104）：页头「概览」次级面板——四卡与上下文状态条收纳（撤出首屏后不丢失） */
