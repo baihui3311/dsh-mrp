@@ -263,6 +263,16 @@ function PlansRoute({ editionState }: { readonly editionState: EditionState }) {
   return <RunPlansRoute editionState={editionState} runId={runId} />;
 }
 
+/**
+ * 批30 · B-05：录入页路由壳——从查询串取原行标识传给录入页（刷新编辑链接仍显原行）。
+ * `?lineId=` 缺省 = 新建；装配层负责解析查询串，屏组件保持 prop 契约（不直接碰路由 hook 之外的东西）。
+ */
+function OrderEntryRoute({ permissions }: { readonly permissions?: readonly string[] }) {
+  const [searchParams] = useSearchParams();
+  const lineId = searchParams.get('lineId');
+  return <MRP11OrderEntry permissions={permissions} lineId={lineId} />;
+}
+
 function Shell({ editionState }: { readonly editionState: EditionState }) {
   const [orgSession, setOrgSession] = useState<SessionInfo | null>(null);
   // docs/80：主题持久化（<html data-theme> + localStorage['mrp.theme']）与示例数据标记
@@ -505,8 +515,12 @@ function Shell({ editionState }: { readonly editionState: EditionState }) {
         <Route path="/master/partners" element={<MRP08Partners permissions={orgSession?.permissions} />} />
         <Route path="/master/calendar" element={<MRP09Calendar permissions={orgSession?.permissions} />} />
         <Route path="/demand/forecasts" element={<MRP10Forecasts permissions={orgSession?.permissions} />} />
-        <Route path="/demand/orders" element={<MRP11SalesOrders permissions={orgSession?.permissions} />} />
-        <Route path="/demand/orders/new" element={<MRP11OrderEntry permissions={orgSession?.permissions} />} />
+        {/* 批30 · B-05：列表接 onNavigate（宿主统一走 App 的 navigate 兜底）；录入页从查询串取 lineId */}
+        <Route
+          path="/demand/orders"
+          element={<MRP11SalesOrders permissions={orgSession?.permissions} onNavigate={(to) => navigate(to)} />}
+        />
+        <Route path="/demand/orders/new" element={<OrderEntryRoute permissions={orgSession?.permissions} />} />
         <Route path="/demand/pool" element={<MRP12DemandPool timeZone={activeOrgTimeZone} permissions={orgSession?.permissions} onNavigate={(to) => navigate(to)} />} />
         <Route path="/demand/requisitions" element={<MRP15bRequisitions permissions={orgSession?.permissions} onNavigate={(to) => navigate(to)} />} />
         <Route path="/production-orders" element={<MRP16ProductionOrders permissions={orgSession?.permissions} onNavigate={(to) => navigate(to)} />} />

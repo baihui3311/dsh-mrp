@@ -72,7 +72,7 @@ export class UnitOfWork {
       applyPlanStatusChange(
         {
           find: (planId) => repositories.planOrder.findById(planId),
-          changeStatus: (planId, status) => repositories.planOrder.changeStatus(planId, status),
+          changeStatus: (planId, status, expectVersion) => repositories.planOrder.changeStatus(planId, status, expectVersion),
           appendAudit: (record) =>
             repositories.auditLog.append({
               auditId: record.auditId,

@@ -164,6 +164,11 @@ function createHarness(seed: readonly PlanOrderRecord[] = [planRow()]): Harness 
         .sort((a, b) => a.version - b.version)
         .map((o) => ({ ...o }));
     },
+    /** 批30 · A-03：审批确认数量持久化（随计划版本） */
+    async saveConfirmedQty(planId, confirmedQty) {
+      const index = store.planOrders.findIndex((o) => o.planId === planId);
+      if (index >= 0) store.planOrders[index] = { ...store.planOrders[index]!, confirmedQty };
+    },
   };
 
   const auditRepo: AuditRepo = {

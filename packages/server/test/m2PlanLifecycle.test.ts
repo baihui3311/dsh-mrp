@@ -92,6 +92,11 @@ function createHarness(seed: readonly PlanOrderRecord[] = [planRow()]): Harness 
       appendOrders: async (rows: readonly PlanOrderRecord[]) => {
         for (const row of rows) store.orders.push({ ...row });
       },
+      /** 批30 · A-03：审批确认数量持久化（随计划版本） */
+      saveConfirmedQty: async (planId: string, confirmedQty: number | null) => {
+        const index = store.orders.findIndex((o) => o.planId === planId);
+        if (index >= 0) store.orders[index] = { ...store.orders[index]!, confirmedQty };
+      },
       listRevisions: async (runId: string, materialId: string) =>
         store.orders.filter((o) => o.runId === runId && o.materialId === materialId).map((o) => ({ ...o })),
       listOrders: async () => store.orders.map((o) => ({ ...o })),

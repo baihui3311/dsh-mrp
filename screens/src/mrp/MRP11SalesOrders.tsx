@@ -342,11 +342,13 @@ export function MRP11SalesOrders({ permissions, readOnly: readOnlyProp, request,
 
   function openCreate() {
     // doc 78 · UX 裁决④：新增走独立路由全页表单 `/demand/orders/new`（弹窗退役）。
-    onNavigate?.('/demand/orders/new');
+    // 批30 · B-05：走内部 navigate（onNavigate 缺省回退 window 跳转）——可选链直调在
+    // 宿主未传回调时静默无效（交接单第 8 项缺口）。
+    navigate('/demand/orders/new');
   }
   function openEdit(row: OrderLineRow) {
     // doc 78：编辑跳全页路由（approved 行在全页页内拦截 + 一键反审核，doc 77）
-    onNavigate?.(`/demand/orders/new?lineId=${encodeURIComponent(row.lineId)}`);
+    navigate(`/demand/orders/new?lineId=${encodeURIComponent(row.lineId)}`);
   }
   function closeEditor() {
     if (submitting) return;

@@ -896,3 +896,42 @@ describe('docs/91 · M2 · A-15 装配机检', { timeout: 20_000 }, () => {
     }
   });
 });
+
+
+/* ───────────── 批30 · B-05：单行读取契约（先写失败基线；路由缺位时 GET 404） ───────────── */
+describe('批30 · B-05 · 单行读取契约 GET /api/v1/demand/orders/lines/{lineId}', () => {
+  it('存在行按组织回读（编辑回填契约）；不存在行 404', async () => {
+    const inst = await startInstance();
+    try {
+      const token = await login(inst.base, 'admin');
+      const post = async (path: string, body: Record<string, unknown>, idKey: string): Promise<string> => {
+        const res = await call(inst.base, 'POST', path, token, body);
+        expect(res.status, `POST ${path} 建不出实体：${JSON.stringify(res.json)}`).toBe(200);
+        const id = (res.json as Record<string, unknown>)[idKey];
+        expect(typeof id === 'string' && id.length > 0, `POST ${path} 响应里没有 ${idKey}`).toBe(true);
+        return id as string;
+      };
+      const mat = await post('/api/v1/master/materials', {
+        code: 'MAT-B05', name: '单行读取物料', materialType: 'purchased', acquisition: 'purchase',
+        baseUnit: 'PC', safetyStock: 0, minOrderQty: 0, packMultiple: 0, fixedLot: 0,
+      }, 'materialId');
+      const customerId = await post('/api/v1/master/partners/customers', { code: 'CUS-B05', name: '单行读取客户' }, 'customerId');
+      const lineId = await post('/api/v1/demand/orders/lines', {
+        materialId: mat, customerId, qty: 10, orderNo: 'SO-B05', lineNo: 1,
+        deliveryDate: '2026-12-31', orderDate: '2026-12-20',
+      }, 'lineId');
+
+      const read = await call(inst.base, 'GET', `/api/v1/demand/orders/lines/${lineId}`, token);
+      expect(read.status, JSON.stringify(read.json)).toBe(200);
+      expect(read.json?.lineId).toBe(lineId);
+      expect(read.json?.orderNo).toBe('SO-B05');
+      expect(read.json?.qty).toBe(10);
+      expect(read.json?.status).toBe('draft');
+
+      const missing = await call(inst.base, 'GET', '/api/v1/demand/orders/lines/SOL-NOPE', token);
+      expect(missing.status).toBe(404);
+    } finally {
+      await inst.close();
+    }
+  });
+});

@@ -56,6 +56,11 @@ export interface DischargeSourcePlan {
   readonly planType: string;
   /** 建议量：数量控制上限（6.2「合计不超过建议量」） */
   readonly suggestedQty: number;
+  /**
+   * 批30 · A-03：审批确认数量（随计划版本持久化）。给出时数量控制上限取它
+   * （投放默认量与拆分校验**同一上限**——交接单第 10 项），缺省回落建议量。
+   */
+  readonly confirmedQty?: number | null;
   readonly demandDate: string;
   readonly latestOrderDate: string;
   readonly suggestedSupplierId: string | null;
@@ -117,13 +122,16 @@ export function buildDischargeRows(input: {
   }
 
   const total = input.splits.reduce((sum, s) => sum + s.qty, 0);
-  if (total > input.plan.suggestedQty) {
-    // doc 91-①：合计超建议量是「数量冲突」——统一 409 冲突口径（与 :close 等状态类动作一致；
+  // 批30 · A-03：数量控制上限 = **确认量**（持久化值）?? 建议量——投放默认量与拆分校验同一上限，
+  // 否则「建议 100 / 确认 60」的行仍能拆出 100（确认量只留审计时的超额投放缺陷）
+  const cap = input.plan.confirmedQty ?? input.plan.suggestedQty;
+  if (total > cap) {
+    // doc 91-①：合计超上限是「数量冲突」——统一 409 冲突口径（与 :close 等状态类动作一致；
     // 原 400 语义留 VALIDATION_FAILED 给「拆分为空 / 数量非正」这类入参形状错误）
     throw new DomainError(
       'CONFLICT',
-      `下推合计 ${total} 超过建议量 ${input.plan.suggestedQty}（PRD 6.2 数量控制：合计不超过建议量；重复投放请走状态机拦截）。`,
-      { planId: input.plan.planId, total, suggestedQty: input.plan.suggestedQty },
+      `下推合计 ${total} 超过${input.plan.confirmedQty === undefined || input.plan.confirmedQty === null ? '建议量' : '确认数量'} ${cap}（PRD 6.2 数量控制：合计不超过确认数量 / 建议量；重复投放请走状态机拦截）。`,
+      { planId: input.plan.planId, total, cap, suggestedQty: input.plan.suggestedQty, confirmedQty: input.plan.confirmedQty ?? null },
     );
   }
 

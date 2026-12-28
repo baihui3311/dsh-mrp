@@ -188,6 +188,8 @@ function createHarness(seed: readonly PlanOrderRecord[], options: HarnessOptions
 
   const deps = {
     planRepo: {
+      /** 批30 · A-03：确认数量持久化——本文件用例不经 approve，落 no-op */
+      saveConfirmedQty: async () => {},
       async findOrder(planId: string) {
         const found = store.planOrders.find((o) => o.planId === planId);
         return found ? { ...found } : null;

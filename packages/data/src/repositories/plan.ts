@@ -13,6 +13,7 @@
  *     新版本行的落库复用既有 `insert()` / `save()`，**不新增写通道**。
  */
 import { BaseRepository, toBool, toNullableNumber, toNullableString, toNumber } from './base';
+import { DomainError } from '@mrp/core';
 
 export type PlanType = 'mps' | 'self-made' | 'purchase' | 'subcontract';
 export type PlanStatus = 'suggested' | 'pending-review' | 'confirmed' | 'released' | 'closed';
@@ -38,6 +39,8 @@ export interface PlanOrderRecord {
   readonly schedulingBasis?: string | null;
   /** 建议锁定标记（0024）：`true` = 重算不覆盖本行的量与日期 */
   readonly locked?: boolean;
+  /** 0029（批30 · A-03）：审批确认数量；NULL / 缺省 = 未走部分确认（语义同整条确认） */
+  readonly confirmedQty?: number | null;
   readonly demandDate: string;
   readonly latestOrderDate: string;
   readonly suggestedSupplierId: string | null;
@@ -104,9 +107,35 @@ export class PlanOrderRepository extends BaseRepository {
     this.upsert('plan_order', ['plan_id'], toPlanOrderRow(record));
   }
 
-  /** 状态流转（PRD 6.1）：版本号递增 */
-  changeStatus(planId: string, status: PlanStatus): void {
-    this.execute(`UPDATE plan_order SET status = ?, version = version + 1 WHERE plan_id = ?`, [status, planId]);
+  /**
+   * 状态流转（PRD 6.1）：版本号递增。
+   * 批30 · A-03：给出 `expectVersion` 时按**原子 CAS**（`AND version = 期望值`）流转——
+   * 并发两个动作读同一前值，仅一个匹配成功；未命中（0 行）抛 CONFLICT，状态不前进。
+   */
+  changeStatus(planId: string, status: PlanStatus, expectVersion?: number): void {
+    if (expectVersion === undefined) {
+      this.execute(`UPDATE plan_order SET status = ?, version = version + 1 WHERE plan_id = ?`, [status, planId]);
+      return;
+    }
+    const result = this.connection.run(
+      `UPDATE plan_order SET status = ?, version = version + 1 WHERE plan_id = ? AND version = ?`,
+      [status, planId, expectVersion],
+    );
+    if (result.changes === 0) {
+      throw new DomainError(
+        'CONFLICT',
+        `计划订单 ${planId} 已被并发操作（期望版本 ${expectVersion} 不在库）；请刷新后重试，避免覆盖他人结果。`,
+        { planId, expectVersion },
+      );
+    }
+  }
+
+  /**
+   * 批30 · A-03：审批确认数量持久化（随计划版本；在状态流转同一事务内调用——
+   * 状态流转的版本 CAS 已拦住并发，本写入不再重复判版本）。
+   */
+  saveConfirmedQty(planId: string, confirmedQty: number | null): void {
+    this.execute(`UPDATE plan_order SET confirmed_qty = ? WHERE plan_id = ?`, [confirmedQty, planId]);
   }
 
   /**
@@ -185,6 +214,8 @@ function toPlanOrderRow(record: PlanOrderRecord): Record<string, unknown> {
   // 0024 补列：同样**携带才写**——锁定是计划员的显式动作，
   // 后续任何一次不带该字段的写入（如变更生成新版的复制行）都不得把锁定状态悄悄清掉
   if (record.locked !== undefined) row['locked'] = record.locked ? 1 : 0;
+  // 0029 补列（批30 · A-03）：确认数量随计划版本持久化，同样**携带才写**
+  if (record.confirmedQty !== undefined) row['confirmed_qty'] = record.confirmedQty;
   return row;
 }
 
@@ -224,6 +255,8 @@ function mapPlanOrder(row: Record<string, unknown>): PlanOrderRecord {
     supersededBy: toNullableString(row.superseded_by),
     // 0024 之前的库 / 未写该列的行：读回 false（未锁定），不因为缺列报错
     locked: toBool(row.locked),
+    // 0029（批30 · A-03）：确认数量；0029 之前的库缺列 / NULL → undefined（未走部分确认语义）
+    ...(row.confirmed_qty === null || row.confirmed_qty === undefined ? {} : { confirmedQty: toNumber(row.confirmed_qty) }),
   };
 }
 

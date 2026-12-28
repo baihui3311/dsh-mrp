@@ -1033,6 +1033,18 @@ export function registerBusinessWrites(router: Router, deps: BusinessWriteDeps):
     ),
   );
 
+  /**
+   * 批30 · B-05：**单行读取契约**（交接单第 8 项）——录入页编辑模式的回填入口。
+   * 按组织读（`findOrderLine` 自带组织过滤），行不存在 / 跨组织一律 404；
+   * 只读不入写审计（`auditCoverage` 的清单类 GET 登记见对应机检）。
+   */
+  router.get('/api/v1/demand/orders/lines/{lineId}', async (ctx) => {
+    const lineId = ctx.params.lineId!;
+    const existing = await deps.demandRepo.findOrderLine(ctx.orgId, lineId);
+    if (!existing) throw new DomainError('NOT_FOUND', `销售订单行 ${lineId} 不存在或不属于当前组织。`, { lineId });
+    return existing;
+  });
+
   router.put('/api/v1/demand/orders/lines/{lineId}', (ctx) => {
     const lineId = ctx.params.lineId!;
     let before: SalesOrderLine | null = null;

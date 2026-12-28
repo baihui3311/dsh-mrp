@@ -436,6 +436,32 @@ export async function performWrite(
   }
 }
 
+/**
+ * 批30 · A-04：保存结果的**处置决策**（唯一一份；页面按决策执行）。
+ *
+ * 缺陷背景：`performWrite` 失败时**正常 resolve** `{ ok: false }`（不抛异常），
+ * 录入页只 `await` 不看结果 ⇒ 失败也走成功分支（清空表单 / 跳转 / 显「已保存」）。
+ * 决策规则：失败 ⇒ 保留输入（fail + 字段错误定位 + 全局错误可见）；
+ * 成功 ⇒ 按所选按钮分流（保存 = 返回列表；保存并新增 = 清空准备下一行）。
+ */
+export type SaveDisposition =
+  | { kind: 'fail'; message: string; fieldErrors: Record<string, string> }
+  | { kind: 'reset'; note: string }
+  | { kind: 'navigate' };
+
+export function resolveSaveOutcome(outcome: WriteOutcome, thenAddAnother: boolean): SaveDisposition {
+  if (outcome.ok) {
+    return thenAddAnother ? { kind: 'reset', note: '已保存。可继续录入下一行。' } : { kind: 'navigate' };
+  }
+  // 失败：字段级错误（首个即定位项）优先，全局错误兜底——两者都必须可见，不吞、不编造成功
+  const fieldErrors = outcome.fieldErrors ?? {};
+  const globalMessage = outcome.error?.message ?? '';
+  const firstFieldMessage = Object.values(fieldErrors)[0];
+  const message =
+    firstFieldMessage ?? (globalMessage !== '' ? globalMessage : '保存失败，请稍后重试。');
+  return { kind: 'fail', message, fieldErrors };
+}
+
 /** 停用 / 启用等无字段表单的动作失败时，把（可能存在的）字段级错误归一成全局结构化错误 */
 export function outcomeToError(outcome: WriteOutcome, path: string): ApiError {
   if (outcome.error) return outcome.error;

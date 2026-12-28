@@ -153,6 +153,8 @@ describe('docs/89 A-14 ④ · 「独立需求」与「上游展开」两类来�
     };
     const deps = {
       planRepo: {
+      /** 批30 · A-03：确认数量持久化——本文件用例不经 approve，落 no-op */
+      saveConfirmedQty: async () => {},
         findOrder: async (planId: string) => ({
           planId,
           materialId: 'RM-1',

@@ -1418,6 +1418,25 @@ export function buildRouter(deps: ServerDeps): Router {
    * 每条写路由都要在 `apps/personal/server/guardRules.ts` 里有对应规则，
    * 否则 fail-closed 的 `roleGuard` 会一律 403 `ROUTE_RULE_MISSING`。
    */
+  /*
+   * 批30 · B-05：**只读精确路径先于带参通配注册**——路由查找按注册顺序首个命中，
+   * `GET lines/{lineId}`（businessWrites，通配段）会把 `GET lines/export`（viewExport，精确路径）
+   * 截胡成 404；只读导出全部是精确路径、先行注册不会被写路由反向劫持。
+   */
+  registerViewExportRoutes(router, {
+    materialRepo: deps.materialRepo,
+    bomRepo: deps.bomRepo,
+    customerRepo: deps.customerRepo, // doc 79 · SO-4：销售订单导出的客户编码映射
+    demandRepo: deps.demandRepo,
+    supplyRepo: deps.supplyRepo,
+    runRepo: deps.runRepo,
+    planRepo: deps.planRepo,
+    // doc 41 折入②：例外视图需要供应商合作状态（EX-08 判定），与工作端口同一条取数
+    supplierRepo: deps.supplierRepo,
+    ids: deps.ids,
+    clock: deps.clock,
+    ...(auditTrail === null ? {} : { audit: auditTrail }),
+  });
   registerBusinessWrites(router, {
     materialRepo: deps.materialRepo,
     bomRepo: deps.bomRepo,
@@ -1568,20 +1587,6 @@ export function buildRouter(deps: ServerDeps): Router {
     hasher: deps.hasher,
     orgTimeZone: deps.orgTimeZone,
     requireWritable,
-    ...(auditTrail === null ? {} : { audit: auditTrail }),
-  });
-  registerViewExportRoutes(router, {
-    materialRepo: deps.materialRepo,
-    bomRepo: deps.bomRepo,
-    customerRepo: deps.customerRepo, // doc 79 · SO-4：销售订单导出的客户编码映射
-    demandRepo: deps.demandRepo,
-    supplyRepo: deps.supplyRepo,
-    runRepo: deps.runRepo,
-    planRepo: deps.planRepo,
-    // doc 41 折入②：例外视图需要供应商合作状态（EX-08 判定），与工作端口同一条取数
-    supplierRepo: deps.supplierRepo,
-    ids: deps.ids,
-    clock: deps.clock,
     ...(auditTrail === null ? {} : { audit: auditTrail }),
   });
 

@@ -544,6 +544,10 @@ export function createAdapters(
     async setLock(planId, orgId, locked) {
       return repos.planOrder.setLock(planId, orgId, locked);
     },
+    /** 批30 · A-03：审批确认数量持久化（随计划版本；与状态流转同一事务） */
+    async saveConfirmedQty(planId, confirmedQty) {
+      repos.planOrder.saveConfirmedQty(planId, confirmedQty);
+    },
   };
 
   /* ───────────── docs/91 · M2 · A-6：下推单据与 ERP 出向回写队列 ───────────── */
@@ -782,7 +786,7 @@ export function createAdapters(
         applyPlanStatusChange(
           {
             find: (planId) => repos.planOrder.findById(planId),
-            changeStatus: (planId, status) => repos.planOrder.changeStatus(planId, status),
+            changeStatus: (planId, status, expectVersion) => repos.planOrder.changeStatus(planId, status, expectVersion),
             appendAudit: (record) =>
               repos.auditLog.append({
                 auditId: record.auditId,

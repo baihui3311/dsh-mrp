@@ -212,6 +212,8 @@ async function startProbe(verify: VerifyResult): Promise<Probe> {
 async function startPlanProbe(verify: VerifyResult): Promise<Probe> {
   const router = buildRouter({
     planRepo: {
+      /** 批30 · A-03：确认数量持久化——本文件用例不经 approve，落 no-op */
+      saveConfirmedQty: async () => {},
       findOrder: async () => null,
       updateOrderStatus: async () => undefined,
     },

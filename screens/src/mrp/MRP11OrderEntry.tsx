@@ -22,6 +22,7 @@ import {
   PERM_WRITE_DEMAND,
   canWrite,
   materialOptions,
+  resolveSaveOutcome,
   submitOrderLine,
   unapproveOrderLine,
   type MaterialRow,
@@ -104,6 +105,12 @@ export function MRP11OrderEntry({
   );
   const [unapproveBusy, setUnapproveBusy] = useState(false);
   const [unapproveNote, setUnapproveNote] = useState<string | null>(null);
+  /**
+   * 批30 · B-05：编辑模式**读取失败**标记（原行不存在 / 网络失败）。
+   * 置位后禁止提交——否则用户在空表单上改字段提交会被当**新建**（POST）处理，
+   * 与编辑意图相悖（交接单第 8 项「原行不存在或读取失败禁止转成新建」）。
+   */
+  const [loadFailed, setLoadFailed] = useState(false);
   const [commerceOpen, setCommerceOpen] = useState(false);
 
   // 编辑模式：拉既有行回填
@@ -141,7 +148,8 @@ export function MRP11OrderEntry({
       .catch(() => {
         if (!alive) return;
         setExistingStatus(null);
-        setSaveError('读取销售订单行失败，请返回列表后重试。');
+        setLoadFailed(true);
+        setSaveError('读取销售订单行失败，请返回列表后重试（该页不会转成新建）。');
       });
     return () => {
       alive = false;
@@ -205,6 +213,12 @@ export function MRP11OrderEntry({
   );
 
   const save = async (thenAddAnother: boolean): Promise<void> => {
+    if (saving) return; // 批30 · A-04：提交期间防重复点击（按钮 disabled 之外的卫语句）
+    if (loadFailed) {
+      // 批30 · B-05：原行读取失败 ⇒ 禁止提交（不得把编辑意图转成新建）
+      setSaveError('原行读取失败，已禁止提交——请返回列表后重新进入编辑。');
+      return;
+    }
     const nextErrors = inlineValidate();
     setErrors(nextErrors);
     setTouched(Object.fromEntries(REQUIRED_FIELDS.map((field) => [field.key as string, true])));
@@ -215,7 +229,12 @@ export function MRP11OrderEntry({
     setSaving(true);
     setSaveError(null);
     try {
-      await submitOrderLine({
+      /**
+       * 批30 · A-04：`submitOrderLine` 失败时**正常 resolve** `{ ok: false }`（不抛异常）——
+       * 必须按处置决策执行，失败分支保留输入与未保存状态（不跳转、不显成功、不清表单）；
+       * 字段错误定位首个出错项，其余错误并入横幅可见。
+       */
+      const outcome = await submitOrderLine({
         request: requester,
         reload: () => undefined,
         values,
@@ -223,12 +242,24 @@ export function MRP11OrderEntry({
         materials: materialsRes.data ?? [],
         customers: (partnersRes.data?.customers.items ?? []).map((c) => ({ customerId: String(c.customerId) })) as never,
       });
-      if (thenAddAnother) {
+      const disposition = resolveSaveOutcome(outcome, thenAddAnother);
+      if (disposition.kind === 'fail') {
+        if (Object.keys(disposition.fieldErrors).length > 0) {
+          setErrors((prev) => ({ ...prev, ...disposition.fieldErrors }));
+          setTouched((prev) => ({
+            ...prev,
+            ...Object.fromEntries(Object.keys(disposition.fieldErrors).map((key) => [key, true])),
+          }));
+        }
+        setSaveError(disposition.message);
+        return;
+      }
+      if (disposition.kind === 'reset') {
         setValues({ ...EMPTY_ORDER_LINE_FORM, orderNo: values.orderNo, orderDate: values.orderDate });
         setTouched({});
         setErrors({});
         setDirty(false);
-        setSavedNote('已保存。可继续录入下一行。');
+        setSavedNote(disposition.note);
       } else {
         navigate('/demand/orders');
       }

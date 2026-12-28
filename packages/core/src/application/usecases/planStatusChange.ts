@@ -20,14 +20,14 @@ import type { AuditRecord, PlanOrderRecord, PlanStatusChangeInput } from '../por
 /** 同步 IO 契约（真实 SQLite 仓储 / 数据层 UnitOfWork）：审计写入同步完成 */
 export interface PlanStatusChangeSyncIo {
   find(planId: string): PlanOrderRecord | null | undefined;
-  changeStatus(planId: string, status: PlanOrderRecord['status']): void;
+  changeStatus(planId: string, status: PlanOrderRecord['status'], expectVersion?: number): void;
   appendAudit(record: AuditRecord): void;
 }
 
 /** 异步 IO 契约（测试假件 / 需要异步审计的适配器） */
 export interface PlanStatusChangeIo {
   find(planId: string): PlanOrderRecord | null | undefined;
-  changeStatus(planId: string, status: PlanOrderRecord['status']): void;
+  changeStatus(planId: string, status: PlanOrderRecord['status'], expectVersion?: number): void;
   appendAudit(record: AuditRecord): void | Promise<void>;
 }
 
@@ -71,7 +71,7 @@ export function buildPlanStatusAuditRecord(
 export function applyPlanStatusChange(io: PlanStatusChangeSyncIo, input: PlanStatusChangeInput): void {
   const before = io.find(input.planId);
   if (!before) throw new Error(`计划订单不存在：${input.planId}`);
-  io.changeStatus(input.planId, input.status);
+  io.changeStatus(input.planId, input.status, input.expectVersion);
   const after = io.find(input.planId) ?? { ...before, status: input.status, version: before.version + 1 };
   io.appendAudit(buildPlanStatusAuditRecord(input, before, after));
 }
@@ -86,7 +86,7 @@ export async function applyPlanStatusChangeAsync(
 ): Promise<void> {
   const before = io.find(input.planId);
   if (!before) throw new Error(`计划订单不存在：${input.planId}`);
-  io.changeStatus(input.planId, input.status);
+  io.changeStatus(input.planId, input.status, input.expectVersion);
   const after = io.find(input.planId) ?? { ...before, status: input.status, version: before.version + 1 };
   await io.appendAudit(buildPlanStatusAuditRecord(input, before, after));
 }

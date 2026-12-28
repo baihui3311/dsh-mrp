@@ -761,6 +761,11 @@ export function createFixture() {
       planOrders[index] = { ...planOrders[index]!, locked };
       return 1;
     },
+    /** 批30 · A-03：审批确认数量持久化（随计划版本） */
+    async saveConfirmedQty(planId, confirmedQty) {
+      const index = planOrders.findIndex((o) => o.planId === planId);
+      if (index >= 0) planOrders[index] = { ...planOrders[index]!, confirmedQty };
+    },
     async listRevisions(runId, materialId) {
       return planOrders
         .filter((o) => o.runId === runId && o.materialId === materialId)

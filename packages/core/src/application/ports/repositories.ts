@@ -474,6 +474,12 @@ export interface PlanOrderRecord {
    * 故声明为可选、0024 之前的库按「未锁定」读。
    */
   locked?: boolean;
+  /**
+   * 审批确认数量（批30 · A-03：随计划版本持久化，交接单第 10 项）。
+   * NULL / 缺省 = 未走部分确认（语义同整条确认）；
+   * 投放默认量与拆分校验上限统一取 `confirmedQty ?? suggestedQty`。
+   */
+  readonly confirmedQty?: number | null;
   /* ── docs/91 · M2（迁移 0013 补列；全部可选 —— 运算与种子数据不产出它们） ── */
   /** 作废标记（PRD 6.4：终态且不可恢复） */
   voided?: boolean;
@@ -589,6 +595,11 @@ export interface PlanRepo {
    * 带组织谓词（PRD 2.6 数据范围），返回受影响行数（0 行由用例如实报未变更，不假装成功）。
    */
   setLock(planId: string, orgId: string, locked: boolean): Promise<number>;
+  /**
+   * 批30 · A-03：审批确认数量持久化（随计划版本；在 changePlanStatus 同一事务内调用——
+   * 状态流转已带版本乐观锁，确认量写入不再重复判版本）。
+   */
+  saveConfirmedQty(planId: string, confirmedQty: number | null): Promise<void>;
 }
 
 /* ───────────── 计划下推与 ERP 出向（docs/91 · M2 · PRD 6.2 / 3.6） ───────────── */
@@ -1048,6 +1059,11 @@ export interface PlanStatusChangeInput {
   readonly beforeExtra?: Readonly<Record<string, unknown>>;
   /** 合并进 afterValue 的动作专属字段（如 reason / confirmedQty / dischargeCount） */
   readonly afterExtra?: Readonly<Record<string, unknown>>;
+  /**
+   * 批30 · A-03：乐观锁期望版本（读前值时的 `version`）。给出时状态流转必须是
+   * `version = 期望值` 的原子 CAS（并发同旧版本仅一次成功），否则实现抛 CONFLICT。
+   */
+  readonly expectVersion?: number;
 }
 
 export interface UnitOfWork {

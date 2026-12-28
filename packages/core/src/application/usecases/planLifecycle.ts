@@ -287,6 +287,13 @@ export async function executePlanAction(
       await requireErpOutboundRepo(deps, 'ERP 出向').enqueue(row);
     }
 
+    // 批30 · A-03：审批确认数量**随计划版本持久化**（交接单第 10 项）——
+    // 只留审计会让确认量在刷新 / 重启后丢失，投放默认回到建议量造成超额投放。
+    // 与状态流转同一事务：写失败即整体回滚。并发由 changePlanStatus 的版本 CAS 拦截。
+    if (input.action === 'approve' && confirmedQty !== null) {
+      await deps.planRepo.saveConfirmedQty(input.planId, confirmedQty);
+    }
+
     if (input.action === 'void' || revision !== null) {
       /*
        * 作废 / 变更是**独立生命周期落库口**（voidOrder 只打标记、change 新增一行），
@@ -328,6 +335,8 @@ export async function executePlanAction(
         planId: input.planId,
         orgId: input.orgId,
         status: transition.to as PlanOrderRecord['status'],
+        // 批30 · A-03 验收④：乐观锁——并发两个动作读同一前值，仅一个成功（CAS 未命中抛 CONFLICT）
+        expectVersion: order.version,
         operator: input.operator,
         auditId: deps.ids.next('AUD'),
         objectType: `plan-${input.action}`,
@@ -550,13 +559,19 @@ async function planRelease(
   } else {
     // 拆分缺省口径：运算已按批量规则取整到建议量，故「整条下达」就是批量规则拆分的一特例；
     // 供应商配额数值属供应商档案（PRD 5.3.3），本轮供应商表没有该列，**不发明配额分配算法**
+    // 批30 · A-03：默认投放量 = **确认量**（持久化值）；未走部分确认（NULL / 旧行）回落建议量——
+    // 确认量只留审计时这里会回到建议量，造成「建议 100 / 确认 60 投放 100」的超额投放
+    const dischargeCap = order.confirmedQty ?? order.suggestedQty;
     const effective: readonly DischargeSplit[] =
       splits ??
       [
         {
-          qty: order.suggestedQty,
+          qty: dischargeCap,
           supplierId: order.suggestedSupplierId,
-          basis: '按建议量整条下达（运算已按批量规则取整；本轮未配置供应商配额拆分）',
+          basis:
+            order.confirmedQty === undefined || order.confirmedQty === null
+              ? '按建议量整条下达（运算已按批量规则取整；本轮未配置供应商配额拆分）'
+              : `按确认数量整条下达（确认 ${order.confirmedQty} / 建议 ${order.suggestedQty}）`,
         },
       ];
     const drafts: readonly DischargeRowDraft[] = buildDischargeRows({ plan: order, splits: effective });

@@ -50,6 +50,8 @@ function harness(options: {
 }) {
   const deps = {
     planRepo: {
+      /** 批30 · A-03：确认数量持久化——本文件用例不经 approve，落 no-op */
+      saveConfirmedQty: async () => {},
       findOrder: async (planId: string) => options.orders.find((o) => o.planId === planId) ?? null,
       listSources: async () => options.sources,
       listPaths: async () => options.paths,
