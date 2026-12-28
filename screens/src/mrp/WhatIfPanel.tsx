@@ -84,7 +84,7 @@ export function WhatIfPanel({
     <Card>
       <CardHeader
         title="试算（不改任何数据）"
-        description="改一组参数再算一遍，只看结果差在哪；不写入任何数据，也不能提交或确认。"
+        description="只读推演：不写入任何数据，也不能提交或确认。"
         action={
           <Button variant="secondary" size="sm" onClick={handleRun} disabled={busy || parameters === null || disabledReason !== null}>
             {busy ? '试算中' : '仅试算'}

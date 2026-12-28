@@ -81,7 +81,7 @@ export function MRP23License({ timeZone }: MRP23LicenseProps = {}) {
 
   return (
     <div className="mrp-page">
-      <PageHeader title="许可与版本" subtitle="查看当前许可状态、版本与到期信息；许可变化不影响已有数据的查看、导出与备份。" />
+      <PageHeader title="许可与版本" />
       <Card>
         <CardHeader title="许可状态" />
         <CardContent>

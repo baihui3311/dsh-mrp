@@ -124,7 +124,7 @@ export function MRP14SupplyBatchView({
   ];
   return (
     <div className="mrp-page">
-      <PageHeader title="供应批次" subtitle="展开到批次级；在途与在制必填预计到货日与来源单号。" />
+      <PageHeader title="供应批次" />
       {editionNote ? (
         <div className="mrp-edition-note" data-edition-note="personal" role="note">
           {editionNote}
@@ -231,7 +231,6 @@ export function SupplyBatchFormDialog({
     <FormDialog
       open={open}
       title={mode === 'create' ? '新增供应批次' : '编辑供应批次'}
-      description="在途与在制批次必填预计到货 / 完工日期与源单据号；现存批次不需要。"
       submitLabel={mode === 'create' ? '创建供应批次' : '保存修改'}
       submitting={submitting}
       error={error}

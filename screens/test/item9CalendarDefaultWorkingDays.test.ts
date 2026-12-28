@@ -326,7 +326,7 @@ describe('③ 日历列表视图与源码机检', () => {
     const rows = table.props.rows as readonly { id: string; defaultWorkingDays: string }[];
     expect(rows.find((r) => r.id === 'CAL-OLD')?.defaultWorkingDays).toBe('周一至周五');
     expect(rows.find((r) => r.id === 'CAL-6D')?.defaultWorkingDays).toBe('周一至周六');
-    expect(html).toContain('默认工作日按周一至周日逐日配置');
+    // 批11 降噪：卡头配置规则说明句已删，列表列回显（上方两断言）自解释
   });
 
   it('源码机检：MRP09 使用 7 天标签、提交/字段错误回路、保留既有 CRUD/权限/例外；反向探针判红', () => {

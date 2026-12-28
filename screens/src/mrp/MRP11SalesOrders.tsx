@@ -130,7 +130,7 @@ export function MRP11SalesOrdersView({
   ];
   return (
     <div className="mrp-page">
-      <PageHeader title="销售订单" subtitle="只有「已审核」参与运算；同一订单行可被多个预测周桶冲销。" />
+      <PageHeader title="销售订单" />
       <Card>
         <CardHeader
           title="订单行"
@@ -238,7 +238,6 @@ export function OrderLineFormDialog({
     <FormDialog
       open={open}
       title={mode === 'create' ? '新增销售订单行' : '编辑销售订单行'}
-      description="请按字段规则填写；只有「已审核」订单参与运算。"
       submitLabel={mode === 'create' ? '创建订单行' : '保存修改'}
       submitting={submitting}
       error={error}

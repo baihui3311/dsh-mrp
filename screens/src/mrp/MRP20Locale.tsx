@@ -24,7 +24,7 @@ export function MRP20Locale() {
 
   return (
     <div className="mrp-page">
-      <PageHeader title={t('screen.locale')} subtitle="切换界面语言与区域显示。" />
+      <PageHeader title={t('screen.locale')} />
 
       <Card>
         <CardHeader title="当前区域设置" />

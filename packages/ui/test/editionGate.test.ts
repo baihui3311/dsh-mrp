@@ -104,9 +104,10 @@ const BASELINE = {
     texts: ['ERP 适配器', '本轮未建表，界面渲染诚实空态。', 'ERP 适配器'],
   },
   MRP18: {
-    classes: ['mrp-page', 'mrp-page__head', 'mrp-page__title', 'mrp-page__subtitle', 'ui-crd', 'ui-crd__card', 'ui-crd__head', 'ui-crd__titles', 'ui-crd__title', 'ui-crd__body', 'ui-skl', 'ui-skl', 'ui-skl'],
+    // 批11（doc 101 · 全局文案降噪）：屏头副标题已删——subtitle 类与副标题文本移出结构指纹
+    classes: ['mrp-page', 'mrp-page__head', 'mrp-page__title', 'ui-crd', 'ui-crd__card', 'ui-crd__head', 'ui-crd__titles', 'ui-crd__title', 'ui-crd__body', 'ui-skl', 'ui-skl', 'ui-skl'],
     aria: ['aria-busy=true', 'aria-live=polite'],
-    texts: ['开放接口与 Webhook', '按调用方权限与组织范围裁剪返回；Webhook 按事件推送并支持重试。', '接口调用方与 Webhook 订阅', '正在加载数据…'],
+    texts: ['开放接口与 Webhook', '接口调用方与 Webhook 订阅', '正在加载数据…'],
   },
 } as const;
 

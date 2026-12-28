@@ -285,7 +285,7 @@ export function AgentConversationView({
           {busy ? (
             <span role="status">正在回答，可查看上方输出；需要中断可点「停止生成」。</span>
           ) : (
-            <span>BHMRP 计划助手可能会出错，请核对来源单据；写操作须审批并留痕。</span>
+            <span>写操作须审批并留痕；请核对来源单据。</span>
           )}
         </p>
       </div>

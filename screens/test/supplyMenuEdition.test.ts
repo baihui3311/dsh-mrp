@@ -2,7 +2,7 @@
  * 批8（doc 98 · PRD V2.29 定稿收口）：供应与库存两屏（mrp-13 库存快照 / mrp-14 供应批次）
  * **个人版菜单撤入口、企业版保留**（PRD 1.4 版本分层表 / 5.5 章头 / D.12·D.13 · 报告 97 移交）。
  *
- *  ① 三态菜单断言：personal 无两入口且「供应与库存」组随条目消失（分组由条目聚合，无空组）；
+ *  ① 三态菜单断言：personal 无两入口，供应链管理类（批10 归类）不含供应两入口；
  *     enterprise 与 `null`（许可快照未取到 → 不门禁既定口径，docs/60）两项仍在；
  *  ② 判据同源机检：导航撤入口与内核毛需求制分支（`packages/server/src/routes/index.ts` 注入
  *     `runMrp` 的 `grossRequirementsOnly`）用**同一判据串** `edition === 'personal'`——
@@ -54,17 +54,20 @@ function ready<T>(data: T): ResourceState<T> {
 /* ───────────── ① 三态菜单断言 ───────────── */
 
 describe('① 供应与库存两入口按版本档位撤除（PRD V2.29 · 判据 edition===personal）', () => {
-  it('personal：无 mrp-13 / mrp-14，且不再有「供应与库存」组条目（空组随条目消失）', () => {
+  it('personal：无 mrp-13 / mrp-14，且「供应链管理」类不含供应两入口（批10 归类后判据不变）', () => {
     const items = buildMrpNavItems({ edition: 'personal', currentPath: '/runs' });
     expect(items.some((it) => it.key === 'mrp-13')).toBe(false);
     expect(items.some((it) => it.key === 'mrp-14')).toBe(false);
     expect(items.some((it) => it.label === '库存快照')).toBe(false);
     expect(items.some((it) => it.label === '供应批次')).toBe(false);
-    expect(items.some((it) => it.group === '供应与库存')).toBe(false);
-    // 其余组不受影响（撤除是精确按档位，不是整片消失）
+    // 批10：供应侧归入「供应链管理」类，标准版该类不含供应两入口
+    const chain = items.filter((it) => it.group === '供应链管理');
+    expect(chain.some((it) => it.key === 'mrp-13' || it.key === 'mrp-14')).toBe(false);
+    // 其余条目不受影响（撤除是精确按档位，不是整片消失）
     expect(items.some((it) => it.key === 'mrp-12')).toBe(true);
-    expect(items.some((it) => it.group === '销售管理')).toBe(true);
-    expect(items.some((it) => it.group === '采购管理')).toBe(true);
+    expect(chain.some((it) => it.key === 'mrp-11')).toBe(true);
+    expect(chain.some((it) => it.key === 'mrp-24')).toBe(true);
+    expect(chain.some((it) => it.key === 'mrp-25')).toBe(true);
   });
 
   it('personal 条目数 = enterprise 条目数 − 2（只撤两条，不多不少）', () => {
@@ -73,11 +76,19 @@ describe('① 供应与库存两入口按版本档位撤除（PRD V2.29 · 判�
     expect(enterprise.length - personal.length).toBe(2);
   });
 
-  it('enterprise：两入口仍在（企业版保留，PRD D.12 / D.13）', () => {
+  it('enterprise：两入口仍在且归「供应链管理」类（企业版保留，PRD D.12 / D.13；批10 归类）', () => {
     const items = buildMrpNavItems({ edition: 'enterprise', currentPath: '/runs' });
     expect(items.some((it) => it.key === 'mrp-13' && it.label === '库存快照')).toBe(true);
     expect(items.some((it) => it.key === 'mrp-14' && it.label === '供应批次')).toBe(true);
-    expect(items.some((it) => it.group === '供应与库存')).toBe(true);
+    expect(items.filter((it) => it.group === '供应链管理').map((it) => it.key)).toEqual([
+      'mrp-10',
+      'mrp-24',
+      'mrp-25',
+      'mrp-11',
+      'mrp-12',
+      'mrp-13',
+      'mrp-14',
+    ]);
   });
 
   it('edition=null（许可快照未取到）不撤——与 editionGate「不门禁」既定口径一致', () => {

@@ -96,7 +96,7 @@ describe('① 新增入口按权限渲染（有权可见必填项齐，无权不
     expect(html).toContain('角色（必填）');
     expect(html).toContain('授权组织：');
     expect(html).toContain('创建账号');
-    expect(html).toContain('（标准版单组织）。'); // docs/95 改名
+    expect(html).not.toContain('（标准版单组织）'); // 批11 降噪：表单说明句已删，字段标签自解释（docs/95 改名口径不变）
     expect(html).not.toContain('个人版');
   });
 

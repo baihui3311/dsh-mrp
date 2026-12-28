@@ -56,14 +56,7 @@ export function AgentEntryView({
   return (
     <section className="mrp-agent-entry" aria-label="新会话" data-testid="agent-entry">
       <div className="mrp-agent-entry-inner">
-        <p className="mrp-agent-identity">
-          <span className="mrp-agent-identity-dot" aria-hidden="true" />
-          BHMRP 计划助手 · 规则助手与工具 · 回答附证据与计算过程
-        </p>
         <h1 className="mrp-agent-title">今天想先弄清楚哪件事？</h1>
-        <p className="mrp-agent-lead">
-          直接问计划、缺料、交期，或者让我跑一次运算、查清原因、起草操作。写操作会先请你审批，所有数字可核对来源。
-        </p>
 
         {notice ? (
           <div
@@ -90,10 +83,6 @@ export function AgentEntryView({
             prefill={prefill}
           />
         </div>
-        <p className="mrp-agent-composer-hint">
-          <span>Enter 发送 · Shift+Enter 换行</span>
-          <span>答案只读当前账套与最近运算快照；不编造数据</span>
-        </p>
         {attachNotice ? (
           <p className="mrp-agent-attach-note" role="status">
             {attachNotice}
@@ -110,7 +99,6 @@ export function AgentEntryView({
          * 「直接发送」的老通道 onSendSuggestion 仍保留（会话内建议走它），两条语义在 DOM 上可分辨。
          */}
         <section className="mrp-agent-chips" aria-label="快捷提问" data-testid="agent-chips">
-          <span className="mrp-agent-chips-label">快捷提问</span>
           {AGENT_SUGGESTIONS.map((suggestion) => (
             <button
               key={suggestion.id}

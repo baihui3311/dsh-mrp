@@ -115,11 +115,10 @@ export function MRP06MaterialsView({
   ];
   return (
     <div className="mrp-page">
-      <PageHeader title="物料档案" subtitle="编码唯一、单位一致、提前期非负；停用物料不参与运算。" />
+      <PageHeader title="物料档案" />
       <Card>
         <CardHeader
           title="物料清单"
-          description="停用为可逆操作：档案保留在列表，可随时重新启用。"
           action={
             writable ? (
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -223,7 +222,6 @@ export function MaterialFormDialog({
     <FormDialog
       open={open}
       title={mode === 'create' ? '新增物料' : '编辑物料'}
-      description="编码组织内唯一且不超过 64 个字符；采购 / 委外物料需填写大于 0 的采购提前期。"
       submitLabel={mode === 'create' ? '创建物料' : '保存修改'}
       submitting={submitting}
       error={error}

@@ -200,7 +200,7 @@ function MRP17ErpAdapterData(props: {
 
   return (
     <div className="mrp-page">
-      <PageHeader title="ERP 适配器" subtitle="配置与 ERP（云星空 / U9 / Business One / NetSuite）的连接、认证与同步范围。" />
+      <PageHeader title="ERP 适配器" />
       <Card>
         <CardHeader title="当前配置" description="凭据加密存储；界面只显示是否已配置与掩码尾号，不回显凭据。" />
         <CardContent>

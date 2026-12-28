@@ -116,7 +116,7 @@ export function MRP09CalendarView({
   ];
   return (
     <div className="mrp-page">
-      <PageHeader title="工作日历" subtitle="例外优先于默认工作日；同一组织同一天只能有一条例外。" />
+      <PageHeader title="工作日历" />
       {notice ? (
         <Badge tone="success" role="status">
           {notice}
@@ -126,7 +126,6 @@ export function MRP09CalendarView({
       <Card>
         <CardHeader
           title="日历"
-          description="默认工作日按周一至周日逐日配置，至少保留一天；未配置时默认周一至周五。例外优先于默认工作日。"
           action={
             writable ? (
               <Button variant="primary" onClick={onOpenCalendarCreate}>
@@ -164,7 +163,6 @@ export function MRP09CalendarView({
       <Card>
         <CardHeader
           title="日历例外"
-          description="法定节假日为非工作日，调休上班为工作日；同一日历同一天只能一条活动例外。"
           action={
             writable ? (
               <Button variant="secondary" onClick={onOpenExceptionCreate}>
@@ -234,7 +232,6 @@ export function CalendarFormDialog({
     <FormDialog
       open={open}
       title={mode === 'create' ? '新增工作日历' : '编辑工作日历'}
-      description="日历编码组织内唯一且不超过 64 个字符；默认周工作模式按周一至周日逐日勾选，至少保留一天工作日。"
       submitLabel={mode === 'create' ? '创建日历' : '保存修改'}
       submitting={submitting}
       error={error}
@@ -312,7 +309,6 @@ export function CalendarExceptionFormDialog({
     <FormDialog
       open={open}
       title={mode === 'create' ? '新增日历例外' : '编辑日历例外'}
-      description="同一日历同一天只能有一条活动例外；重复时系统会拦截并提示修改日期。"
       submitLabel={mode === 'create' ? '创建例外' : '保存修改'}
       submitting={submitting}
       error={error}
@@ -338,7 +334,6 @@ export function CalendarExceptionFormDialog({
       />
       <Checkbox
         label="是否工作日"
-        description="法定节假日为非工作日（不勾选）；调休上班为工作日（勾选）。"
         checked={values.isWorkingDay}
         error={fieldErrors.isWorkingDay}
         onChange={(event) => onChange('isWorkingDay', event.target.checked)}

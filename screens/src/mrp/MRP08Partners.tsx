@@ -107,7 +107,7 @@ export function MRP08PartnersView({
   ];
   return (
     <div className="mrp-page">
-      <PageHeader title="供应商与客户" subtitle="只有「合作中」的供应商可被建议；客户优先级参与冲销与缺料排序。" />
+      <PageHeader title="供应商与客户" />
       {notice ? (
         <Badge tone="success" role="status">
           {notice}
@@ -117,7 +117,6 @@ export function MRP08PartnersView({
       <Card>
         <CardHeader
           title="供应商"
-          description="停用为可逆操作（落「暂停」状态）：档案保留在列表，可随时重新启用。"
           action={
             writable ? (
               <Button variant="primary" onClick={onOpenSupplierCreate}>
@@ -226,7 +225,6 @@ export function SupplierFormDialog({
     <FormDialog
       open={open}
       title={mode === 'create' ? '新增供应商' : '编辑供应商'}
-      description="供应商编码组织内唯一且不超过 64 个字符；编辑不改动当前合作状态。"
       submitLabel={mode === 'create' ? '创建供应商' : '保存修改'}
       submitting={submitting}
       error={error}
@@ -281,7 +279,6 @@ export function CustomerFormDialog({
     <FormDialog
       open={open}
       title={mode === 'create' ? '新增客户' : '编辑客户'}
-      description="客户编码组织内唯一且不超过 64 个字符；优先级数值越小越优先（参与冲销与缺料排序）。"
       submitLabel={mode === 'create' ? '创建客户' : '保存修改'}
       submitting={submitting}
       error={error}

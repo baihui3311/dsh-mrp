@@ -75,7 +75,7 @@ export function MRP15bRequisitions({ onNavigate, permissions }: MRP15bRequisitio
     <div className="mrp-page">
       <PageHeader
         title="采购申请"
-        subtitle="投放生成的请购台账；确认即标记「已下单」（完整状态：待确认 → 已确认 → 已关闭；任意非终态可作废，无回退边）。"
+       
       />
       <Card>
         <CardContent>

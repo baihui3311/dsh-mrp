@@ -92,7 +92,6 @@ export function PlanSourceBreakdown({
         <Card>
           <CardHeader
             title="独立需求"
-            description="独立需求来源；按来源单据、父计划行、贡献量与日期列示。"
           />
           <CardContent>
             {sections.independent.length === 0 ? (
@@ -112,7 +111,6 @@ export function PlanSourceBreakdown({
         <Card>
           <CardHeader
             title="上游展开"
-            description="上游展开来源；按来源单据、父计划行、贡献量与日期列示。"
           />
           <CardContent>
             {sections.upstream.length === 0 ? (
@@ -134,7 +132,6 @@ export function PlanSourceBreakdown({
         <Card>
           <CardHeader
             title="未匹配展开路径"
-            description="展开路径配不到来源行时如实列出。"
           />
           <CardContent>
             <DataTable editable={false}

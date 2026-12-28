@@ -269,7 +269,7 @@ export function MRP11OrderEntry({
     <div className="mrp11-order-entry" data-testid="order-entry-page">
       <PageHeader
         title={lineId ? '销售订单行 · 编辑' : '销售订单 · 全页录入'}
-        subtitle="订单数量按客户下单口径记录；单位三件缺省带出物料档案；已审核行改关键字段前请先反审核"
+       
       />
       {unapproveNote ? (
         <p role="status" data-testid="order-entry-unapprove-note">

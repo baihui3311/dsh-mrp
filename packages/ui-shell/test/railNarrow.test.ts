@@ -4,7 +4,8 @@
  *
  * 分层与既有壳测试一致（无 jsdom）：
  *  - SSR 断言管「默认态长什么样」：收起档 DOM 里是**分组图标按钮**（每格一个 PRD 05 分组），
- *    条目链接与 `aria-current="page"` 都不在（当前页由分组按钮的激活态 + tooltip 表达）；
+ *    条目级 href 与 `aria-current="page"` 只在概览图标项出现（批10 · doc 100：概览置顶不入类，
+ *    金蝶「首页」同形）；其余条目的当前页仍由大类按钮的激活态 + tooltip 表达；
  *  - 展开态的既有形状（组头折叠 / 条目 / 门禁置灰 / aria-current 唯一）由
  *    `mrpShell.test.ts` 等用 `defaultRailExpanded: true` 继续钉住，**口径一字未改**；
  *  - flyout 的键盘与焦点行为（Esc / 点外关闭 / 焦点归还）走**源码机检**（接线在壳里），
@@ -57,15 +58,19 @@ function groupButtons(html: string): string[] {
 }
 
 describe('doc 71 · rail 默认收起（56px 图标档）', () => {
-  it('① 缺省（不传覆盖）＝收起档：DOM 里是分组图标按钮，条目链接与 page 当前态都不渲染', () => {
+  it('① 缺省（不传覆盖）＝收起档：DOM 里是分组图标按钮（四大类，批10），条目链接与 page 当前态都不渲染', () => {
     const html = shellHtml({ currentPath: '/runs' });
     const groups = groupButtons(html);
-    expect(groups.length, '收起档应每组一颗图标按钮').toBeGreaterThanOrEqual(9);
-    // 条目链接不在 DOM：展开态才有的「运算工作台」条目锚点（href 形态）不出现
-    expect(html).not.toContain('href="/runs"');
+    // 批10 · doc 100：四大类各一颗图标按钮（概览无组头置顶，不占组格）
+    expect(groups, '收起档应每大类一颗图标按钮').toEqual([...Object.values(MRP_GROUPS)]);
+    // 批10 · doc 100：概览（运算工作台）无组头置顶——收起档渲染为**独立图标链接**（金蝶「首页」同形），
+    // 是收起档唯一的条目级 href；其余条目全部进大类 flyout，不出现在收起档
+    expect(html).toContain('href="/runs"');
+    expect(html.match(/href="\//g)?.length ?? 0).toBe(1); // 仅概览一个直达链接
     expect(html).not.toContain('href="/runs/current/plans"');
-    // 折叠档没有条目 ⇒ 没有 page 级当前态（唯一性由展开档/抽屉档的用例继续钉）
-    expect(html.match(/aria-current="page"/g)?.length ?? 0).toBe(0);
+    // 折叠档唯一条目级链接是概览图标项（批10 置顶），page 当前态恰 1 且落在它身上
+    //（其余条目收起档不可见，唯一性由展开档/抽屉档的用例继续钉）
+    expect(html.match(/aria-current="page"/g)?.length ?? 0).toBe(1);
     // 宽度档：收起列宽令牌在场（56px），展开列宽仍由 shellExpanded 档承载
     expect(CSS_SRC).toContain('var(--mrp-shell-rail-collapsed-w)');
     // 宽度值在令牌文件里（56 / 264 两档都由它给出）
@@ -73,7 +78,7 @@ describe('doc 71 · rail 默认收起（56px 图标档）', () => {
     expect(TOKENS_SRC).toContain('--mrp-shell-rail-w: 264px');
   });
 
-  it('② 分组标签齐全：九组 rail 组不变，每个按钮的 title/aria-label 都是 PRD 05 原词（hover tooltip + 读屏双通道）', () => {
+  it('② 分组标签齐全：四大类 rail 组不变（批10 · doc 100），每个按钮的 title/aria-label 都是分组原词（hover tooltip + 读屏双通道）', () => {
     const html = shellHtml({ currentPath: '/runs' });
     // 用非导航路径渲染 ⇒ 没有任何分组带「当前：X」后缀，逐组断言完整标签原词
     const plain = shellHtml({ currentPath: '/license/status' });
@@ -93,18 +98,19 @@ describe('doc 71 · rail 默认收起（56px 图标档）', () => {
     expect((html.match(/aria-expanded="false"/g) ?? []).length).toBeGreaterThanOrEqual(groupButtons(html).length);
   });
 
-  it('③ 折叠态当前项可辨：当前分组按钮激活态 + tooltip 写「当前：X」；条目级 page 态仍唯一（=0）', () => {
-    const html = shellHtml({ currentPath: '/runs' });
-    // 激活态与「当前：X」tooltip 分开断言（属性顺序不做假设）
-    expect(html).toContain('data-group-label="计划与运算"');
-    expect(html).toContain('railGroupBtnActive');
-    expect(html).toContain('aria-label="计划与运算 · 当前：运算工作台"');
-    expect(html).toContain('title="计划与运算 · 当前：运算工作台"');
-    // 换一条路径，激活组跟着走
+  it('③ 折叠态当前项可辨：当前大类按钮激活态 + tooltip 写「当前：X」；条目级 page 态仍唯一（=0）', () => {
+    // 批10：`/runs` 命中的唯一胜出者是概览（mrp-03-overview，无组不入类）⇒ 无组按钮激活态；
+    // 组激活态改用落进大类的路径断言（销售订单 → 供应链管理；计划结果 → 计划管理）
+    const orders = shellHtml({ currentPath: '/demand/orders' });
+    expect(orders).toContain('data-group-label="供应链管理"');
+    expect(orders).toContain('railGroupBtnActive');
+    expect(orders).toContain('aria-label="供应链管理 · 当前：销售订单"');
+    expect(orders).toContain('title="供应链管理 · 当前：销售订单"');
+    // 换一条路径，激活大类跟着走
     const plans = shellHtml({ currentPath: '/runs/current/plans' });
-    expect(plans).toContain('data-group-label="计划结果"');
+    expect(plans).toContain('data-group-label="计划管理"');
     expect(plans).toContain('railGroupBtnActive');
-    expect(plans).toContain('aria-label="计划结果 · 当前：计划结果"');
+    expect(plans).toContain('aria-label="计划管理 · 当前：计划结果"');
   });
 
   it('④ 展开覆盖（defaultRailExpanded: true）＝既有展开档：组头标签 + 条目链接 + page 当前态恰一条', () => {

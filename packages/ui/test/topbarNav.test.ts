@@ -135,9 +135,10 @@ describe('顶栏导航覆盖（IA 规范 §1.2 缺陷修复验收）', () => {
     // doc 88：需求域 4 子项（预测/订单/需求池/采购申请）⇒ 走下拉（不再 ≤3 直达）
   });
 
-  it('下拉分组标题逐字取 PRD 05 章原词，不自创', () => {
+  it('下拉分组标题逐字取大类原词（批10 四类）或为空（概览置顶不入类），不自创', () => {
     for (const g of [...new Set(nav.map((n) => n.group))]) {
-      expect(Object.values(MRP_GROUPS), `分组「${g}」不在 PRD 原词表里`).toContain(g);
+      if (g === '') continue; // 批10 · doc 100：概览无组头置顶
+      expect(Object.values(MRP_GROUPS), `分组「${g}」不在四大类词表里`).toContain(g);
     }
   });
 
@@ -203,8 +204,8 @@ describe('顶栏导航覆盖（IA 规范 §1.2 缺陷修复验收）', () => {
     expect(deep.find((n) => n.to === '/runs/current/plans')?.current).toBe(true);
   });
 
-  it('5.1 初始化引导未被 6 模块压掉（PRD 模块原词全部可达）', () => {
-    expect(nav.some((n) => n.group === MRP_GROUPS.setup)).toBe(true);
+  it('初始化引导条目仍在（批10 归基础管理类；模块原词全部可达）', () => {
+    expect(nav.some((n) => n.group === MRP_GROUPS.foundation && n.key === 'mrp-02')).toBe(true);
   });
 });
 

@@ -483,16 +483,15 @@ describe('② MRP-04 页内 role="note" 门禁说明 + 只读列表照常挂载 
     expect(html).not.toContain('当前许可是标准版');
   });
 
-  it('副标题使用业务短句，不把 runId 原始编号拼上屏（UX S0）', () => {
+  it('屏头不渲染副标题（批11 降噪），且不把 runId 原始编号拼上屏（UX S0）', () => {
     const currentHtml = renderToStaticMarkup(
       createElement(MRP04Plans, { runId: 'current', plansApi: spyPlansApi() as never, isApprover: true }),
     );
-    expect(currentHtml).toContain('四层计划清单、需求计算与齐套追溯');
+    expect(currentHtml).not.toContain('mrp-page__subtitle');
     expect(currentHtml).not.toContain('运算 current');
     const namedHtml = renderToStaticMarkup(
       createElement(MRP04Plans, { runId: 'run-42', plansApi: spyPlansApi() as never, isApprover: true }),
     );
-    expect(namedHtml).toContain('四层计划清单、需求计算与齐套追溯');
     expect(namedHtml).not.toContain('run-42');
     expect(namedHtml).not.toContain('运算 run-42');
   });

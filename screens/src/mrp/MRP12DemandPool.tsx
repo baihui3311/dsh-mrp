@@ -116,11 +116,10 @@ export function MRP12DemandPool({ timeZone, onNavigate, permissions }: MRP12Dema
   };
   return (
     <div className="mrp-page">
-      <PageHeader title="需求池" subtitle="每张订单能看出被哪个预测、哪一周冲掉多少；未冲销行全额参与运算。" />
+      <PageHeader title="需求池" />
       <Card>
         <CardHeader
           title="维护入口"
-          description="本页为只读视图：订单行请到「销售订单」维护，预测批次与行请到「预测批次与行」维护。"
         />
         <CardContent>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
@@ -131,7 +130,7 @@ export function MRP12DemandPool({ timeZone, onNavigate, permissions }: MRP12Dema
         </CardContent>
       </Card>
       <Card>
-        <CardHeader title="订单行" description="筛选：物料 / 冲销状态；导出当前过滤结果（CSV，Excel 可直开）。" />
+        <CardHeader title="订单行" />
         <CardContent>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
             <TextField label="物料标识" value={filterMaterial} onChange={(e) => setFilterMaterial(e.target.value)} placeholder="留空 = 全部" />
@@ -169,7 +168,7 @@ export function MRP12DemandPool({ timeZone, onNavigate, permissions }: MRP12Dema
         </CardContent>
       </Card>
       <Card>
-        <CardHeader title="冲销明细" description="只读；快照只追加。" />
+        <CardHeader title="冲销明细" />
         <CardContent>
           <DataState state={res} hasData={(d) => d.details.items.length > 0} emptyTitle="暂无冲销明细" emptyText="当前没有冲销记录。">
             {(data) => (

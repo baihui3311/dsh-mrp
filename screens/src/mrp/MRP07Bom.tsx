@@ -131,7 +131,7 @@ export function MRP07BomView({
   ];
   return (
     <div className="mrp-page">
-      <PageHeader title="BOM 版本与行" subtitle="按快照日取生效版本；出现循环引用时导入被拒绝并指出链路。" />
+      <PageHeader title="BOM 版本与行" />
       {notice ? (
         <Badge tone="success" role="status">
           {notice}
@@ -141,7 +141,6 @@ export function MRP07BomView({
       <Card>
         <CardHeader
           title="BOM 版本"
-          description="版本号在同一父件下唯一；生效止留空表示长期有效。"
           action={
             writable ? (
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -191,7 +190,6 @@ export function MRP07BomView({
       <Card>
         <CardHeader
           title="BOM 行"
-          description="用量必须大于 0；子件不能等于父件，替代料不能等于子件。"
           action={
             writable ? (
               <Button variant="secondary" onClick={onOpenLineCreate}>
@@ -271,7 +269,6 @@ export function BomVersionFormDialog({
     <FormDialog
       open={open}
       title={mode === 'create' ? '新增 BOM 版本' : '编辑 BOM 版本'}
-      description="版本号在同一父件下唯一；生效止留空表示长期有效。父件创建后不可修改。"
       submitLabel={mode === 'create' ? '创建版本' : '保存修改'}
       submitting={submitting}
       error={error}
@@ -354,7 +351,6 @@ export function BomLineFormDialog({
     <FormDialog
       open={open}
       title={mode === 'create' ? '新增 BOM 行' : '编辑 BOM 行'}
-      description="用量必须大于 0；子件不能等于父件，替代料不能等于子件；多层循环引用会在运算时校验。"
       submitLabel={mode === 'create' ? '创建 BOM 行' : '保存修改'}
       submitting={submitting}
       error={error}

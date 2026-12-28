@@ -36,7 +36,6 @@ import { CreateFormError } from './createForms';
 import { FieldError, WarningStrip } from './masterDataUi';
 import {
   FORECAST_CHANGE_LABEL,
-  IMPORT_KIND_DESCRIPTION,
   IMPORT_KIND_LABEL,
   confirmImport,
   inventoryIdempotencyKey,
@@ -229,7 +228,6 @@ export function ExcelImportDialog({
         if (!next && !confirming) onClose();
       }}
       title={`Excel 导入${IMPORT_KIND_LABEL[kind]}`}
-      description={IMPORT_KIND_DESCRIPTION[kind]}
       size="lg"
       closeLabel="关闭"
       footer={
@@ -580,7 +578,6 @@ export function ViewExportBar({
     <Card data-export-view={view} data-export-locale={locale} data-run-id={runId}>
       <CardHeader
         title="导出 Excel"
-        description="按当前视图与日期范围导出；未填写的字段保持为空。"
       />
       <CardContent>
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>

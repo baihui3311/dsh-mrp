@@ -151,7 +151,7 @@ export function MRP03Runs({ orgId, runsApi, canSaveParameters, selectedRunId, on
     <div className="mrp-page">
       <PageHeader
         title="运算"
-        subtitle="用当前参数重算全部需求"
+       
         actions={
           <Button
             variant="primary"
@@ -185,7 +185,7 @@ export function MRP03Runs({ orgId, runsApi, canSaveParameters, selectedRunId, on
           title="运算参数"
           description={
             canSaveParameters
-              ? '当前可保存参数。'
+              ? undefined
               : '当前为只读摘要；如需调整参数，请联系审批人。'
           }
         />
@@ -340,7 +340,7 @@ export function MRP03Runs({ orgId, runsApi, canSaveParameters, selectedRunId, on
       {/* 运算详情 + ⑥ 输入哈希与算法版本 */}
       {selectedRunId ? (
         <Card>
-          <CardHeader title="运算详情" description="查看本次运算使用的快照、算法版本与输入信息。" />
+          <CardHeader title="运算详情" />
           <CardContent>
             <DataState state={detail} emptyTitle="暂无运算详情" emptyText="请选择一条运算任务查看详情。">
               {(run) =>
@@ -390,7 +390,7 @@ export function MRP03Runs({ orgId, runsApi, canSaveParameters, selectedRunId, on
       {/* ② 八阶段进度 */}
       {selectedRunId ? (
         <Card>
-          <CardHeader title="阶段进度" description="查看各阶段的名称、状态、进度与发生时间。" />
+          <CardHeader title="阶段进度" />
           <CardContent>
             <DataState
               state={stageEvents}

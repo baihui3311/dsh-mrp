@@ -204,7 +204,7 @@ export function MRP01Setup({ authApi, onCompleted, onBackToLogin }: MRP01SetupPr
 
   return (
     <div className="mrp-page">
-      <PageHeader title="首次初始化" subtitle="创建本机的管理员账号。账号数据保存在本机。" />
+      <PageHeader title="首次初始化" />
       <form onSubmit={handleSubmit} noValidate style={{ display: 'grid', gap: 10, maxWidth: 420 }}>
         <TextField
           label={LOGIN_COPY.accountLabel}

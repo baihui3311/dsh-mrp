@@ -192,7 +192,7 @@ export function MRP13InventoryView({
   ];
   return (
     <div className="mrp-page">
-      <PageHeader title="库存快照" subtitle="快照落库后不可修改，重算只能引用快照；数值不做二次估算。" />
+      <PageHeader title="库存快照" />
       {editionNote ? (
         <div className="mrp-edition-note" data-edition-note="personal" role="note">
           {editionNote}
@@ -209,8 +209,8 @@ export function MRP13InventoryView({
           title="库存快照（生成后不可编辑）"
           description={
             writable
-              ? '一次录入或导入 = 生成一份新快照；重算只引用快照，要改库存就再生成一份。'
-              : '只读展示：当前没有录入权限或处于只读状态，仍可查看全部已生成快照。'
+              ? undefined
+              : '只读展示：仍可查看全部已生成快照。'
           }
           action={
             writable ? (
@@ -265,8 +265,8 @@ export function MRP13InventoryView({
           title="即时库存（现存批次）"
           description={
             writable
-              ? '只读展示；可录入现存批次（供应类型固定为「现存」，仅需物料、批次号与数量）。'
-              : '只读展示；当前没有录入权限或处于只读状态。'
+              ? undefined
+              : '只读展示。'
           }
           action={
             writable ? (
@@ -367,7 +367,6 @@ export function OnHandBatchFormDialog({
     <FormDialog
       open={open}
       title="录入现存批次"
-      description="供应类型固定为「现存」，只需填写物料、批次号与数量。"
       submitLabel="保存现存批次"
       submitting={submitting}
       error={error}

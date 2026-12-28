@@ -54,7 +54,7 @@ function MRP18OpenApiData(props: { readonly api?: { request: (path: string) => P
   const res = useResource<NotImplData>(() => loadOpenApiData(props.api as never), []);
   return (
     <div className="mrp-page">
-      <PageHeader title="开放接口与 Webhook" subtitle="按调用方权限与组织范围裁剪返回；Webhook 按事件推送并支持重试。" />
+      <PageHeader title="开放接口与 Webhook" />
       <Card>
         <CardHeader title="接口调用方与 Webhook 订阅" />
         <CardContent>

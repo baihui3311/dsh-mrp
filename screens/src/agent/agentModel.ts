@@ -829,7 +829,6 @@ export interface AgentActivitySummary {
   readonly weeks: number;
   /** 数据不可用时卡片显式说明，不画一张全 0 的假热力 */
   readonly state: 'loading' | 'unavailable' | 'ready';
-  readonly scopeNote: string;
 }
 
 export function buildSessionActivity(input: {
@@ -846,9 +845,8 @@ export function buildSessionActivity(input: {
     : input.unavailable
       ? 'unavailable'
       : 'ready';
-  const scopeNote = `按会话更新时间聚合 · 近 ${String(weeks)} 周`;
   if (state !== 'ready') {
-    return { days: [], total: 0, activeDays: 0, max: 0, weeks, state, scopeNote };
+    return { days: [], total: 0, activeDays: 0, max: 0, weeks, state };
   }
   const counts = new Map<string, number>();
   for (const session of input.sessions ?? []) {
@@ -872,7 +870,6 @@ export function buildSessionActivity(input: {
     max: days.reduce((m, day) => (day.count > m ? day.count : m), 0),
     weeks,
     state,
-    scopeNote,
   };
 }
 

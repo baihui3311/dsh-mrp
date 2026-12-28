@@ -78,6 +78,7 @@ export function AgentComposer({
       data-busy={busy ? 'true' : 'false'}
       data-testid="agent-composer"
       aria-label={ariaLabel ?? '提问输入区'}
+      title="Enter 发送 · Shift+Enter 换行"
     >
       <ChatComposer
         placeholder={placeholder}

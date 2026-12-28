@@ -75,28 +75,33 @@ describe('docs/88 ① · 侧栏分组：同名合并 + PRD 5.1–5.10 章节序'
   const nav = buildMrpNavItems({ edition: 'enterprise', currentPath: '/runs' });
   const groups = toSideGroups(nav);
 
-  it('恰好 12 个分组，标题逐字等于业务域词表（doc 85b · 菜单业务域化，章节号已去）', () => {
+  it('恰好 5 个分组：概览独立（无组头，批10 置顶不入类）+ 四大类（doc 100 · 菜单四大类）', () => {
     const labels = groups.map((g) => g.group);
-    expect(new Set(labels).size).toBe(12);
+    expect(new Set(labels).size).toBe(5);
     const vocabulary = Object.values(MRP_GROUPS);
     for (const label of labels) {
-      expect(vocabulary, `分组「${label}」不在业务域词表里`).toContain(label);
+      if (label === undefined || label === '' || label === null) continue; // 概览组：无组头（toSideGroups 用 null 承载）
+      expect(vocabulary, `分组「${label}」不在四大类词表里`).toContain(label);
     }
+    expect(groups.find((g) => g.group === undefined || g.group === null)!.items.map((i) => i.key)).toEqual(['mrp-03-overview']);
   });
 
-  it('同名分组合并：「5.6 MRP 运算」只有一段，且「运算工作台」归入其中（旧算法拆两段）', () => {
-    const runs = groups.filter((g) => g.group === MRP_GROUPS.runs);
-    expect(runs).toHaveLength(1);
-    const keys = runs[0]!.items.map((i) => i.key);
-    // 运算工作台（mrp-03-overview，原「概览」模块首项）与运算任务同组；计划结果（mrp-04）仍属 5.7
-    expect(keys).toEqual(['mrp-03-overview', 'mrp-03']);
-    expect(groups.find((g) => g.group === MRP_GROUPS.plans)!.items.map((i) => i.key)).toEqual(['mrp-04']);
+  it('同名分组合并：计划管理只有一段（含运算任务与计划结果），概览独立不入类（批10）', () => {
+    const plan = groups.filter((g) => g.group === MRP_GROUPS.plan);
+    expect(plan).toHaveLength(1);
+    const keys = plan[0]!.items.map((i) => i.key);
+    // 运算任务（mrp-03）与计划结果（mrp-04）同类；概览（mrp-03-overview）置顶不入类
+    expect(keys).toEqual(['mrp-03', 'mrp-04']);
+    expect(groups.find((g) => g.group === MRP_GROUPS.ai)!.items.map((i) => i.key)).toEqual([
+      'mrp-agent',
+      'mrp-15',
+      'mrp-16',
+    ]);
   });
 
-  it('分组顺序 = doc 85b 业务域显示序（销售管理置首；章节数值序随组名去章节号而消亡）', () => {
+  it('分组集合齐全：四大类全在（旧壳 toSideGroups 无显示排序，rail 序由新壳 shellGroups 决定；批10）', () => {
     const labels = groups.map((g) => g.group);
-    // 与 ui-shell navGroups GROUP_DISPLAY_ORDER 同一序（首组销售管理；组序由 shellGroups 决定）
-    expect(labels[0]).toBe(MRP_GROUPS.runs); // toSideGroups（旧壳回退实现）无业务域排序 ⇒ 首组 = 首次出现序（计划与运算）
+    expect(labels[0] ?? '').toBe(''); // 首组 = 概览（数组首条目，无组头）
     expect(labels).toEqual(expect.arrayContaining(Object.values(MRP_GROUPS)));
   });
 
@@ -129,10 +134,10 @@ describe('docs/88 ① · 侧栏分组：同名合并 + PRD 5.1–5.10 章节序'
       if (last && last.group === (item.group ?? null)) last.items.push(item);
       else legacy.push({ group: item.group ?? null, items: [item] });
     }
-    expect(legacy.length).toBeGreaterThanOrEqual(12); // doc 85b：组名去章节号后旧算法拆段数如实（合并由新壳 shellGroups 兜）
-    expect(legacy.filter((g) => g.group === MRP_GROUPS.runs)).toHaveLength(2);
-    // 新实现在同一份输入上恰好 10 组
-    expect(toSideGroups(nav)).toHaveLength(12);
+    expect(legacy.length).toBeGreaterThanOrEqual(8); // 批10：数组序下 plan 被中断拆两段、foundation 多段（合并由新壳 shellGroups 兜）
+    expect(legacy.filter((g) => g.group === MRP_GROUPS.plan)).toHaveLength(2);
+    // 新实现在同一份输入上恰好 5 组（概览独立 + 四大类）
+    expect(toSideGroups(nav)).toHaveLength(5);
   });
 });
 

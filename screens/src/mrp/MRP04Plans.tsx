@@ -1158,7 +1158,6 @@ export function MRP04Plans({
         <Card>
           <CardHeader
             title="计划清单"
-            description="按主生产计划、自制件、采购、委外四层查看计划订单；选中一行可查看详情与需求计算。"
             action={
               <SegmentedControl<PlanType>
                 options={[
@@ -1228,7 +1227,6 @@ export function MRP04Plans({
         <Card>
           <CardHeader
             title="需求计算表"
-            description="展示毛需求到净需求的六项计算；预测按周桶下发时在日视图均摊展示。"
             action={
               <SegmentedControl<GridBucket>
                 options={[
@@ -1348,7 +1346,6 @@ export function MRP04Plans({
         <Card>
           <CardHeader
             title="齐套与缺口"
-            description="缺口逐层向上汇总到成品；数值只来自本次运算快照，不做二次估算。"
           />
           <CardContent>
             {exportBar('kitting')}
@@ -1451,7 +1448,7 @@ export function MRP04Plans({
       label: '问题诊断',
       render: () => (
         <Card>
-          <CardHeader title="问题诊断" description="问题诊断仅供查看，不提供审批或忽略操作。" />
+          <CardHeader title="问题诊断" />
           <CardContent>
             {exportBar('issues')}
             <DataState
@@ -1499,7 +1496,6 @@ export function MRP04Plans({
           <Card>
             <CardHeader
               title="例外工作台"
-              description="按例外码筛选这次运算的待处置行，勾选后可批量执行既有处置动作（提交确认 / 确认 / 驳回 / 作废 / 强制关闭）。"
               action={
                 <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
                   <Select
@@ -1615,7 +1611,7 @@ export function MRP04Plans({
     <div className="mrp-page">
       <PageHeader
         title="计划结果"
-        subtitle="四层计划清单、需求计算与齐套追溯"
+       
         actions={
           detailPlan ? (
             <PlanLifecycleActions

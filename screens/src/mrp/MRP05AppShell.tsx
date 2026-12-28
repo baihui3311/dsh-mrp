@@ -97,20 +97,22 @@ export const MRP_MODULES = {
   system: '系统与集成',
 } as const;
 
-/** 下拉分组标题：**业务域命名**（doc 85/88b 用户裁决：菜单业务域化，显示序与 PRD 章节序解耦；PRD 章节编号零改动，原则登记 doc 14） */
+/**
+ * 下拉分组标题：**四大类**（批10 · doc 100 用户裁决：菜单归并四个大类——AI 助手、供应链管理、
+ * 计划管理、基础管理；概览（运算工作台）置顶不入类，对标金蝶「首页」惯例 rail 首位）。
+ *
+ * 归并映射（条目 → 类）：AI 助手 = AI 助手/AI 建议/MCP 调用；供应链管理 = 销售订单/预测/需求池/
+ * 采购申请/生产订单（企业版另含库存快照/供应批次——批8 edition 同源判据不变）；
+ * 计划管理 = 运算任务/计划结果；基础管理 = 物料/BOM/客户供应商/工作日历/组织与账套/初始化引导/
+ * 语言区域/用户与权限/审计日志/许可与版本/集成（企业版两屏）。
+ * rail 显示序：概览（无组头）→ AI 助手 → 供应链管理 → 计划管理 → 基础管理（navGroups.ts）。
+ * PRD V2.30 §05 导航注记与两屏归属（5.11/5.12 内容不变）同批同步。
+ */
 export const MRP_GROUPS = {
-  setup: '初始化引导',
-  org: '组织与账套',
-  master: '基础资料',
-  demand: '销售管理',
-  supply: '供应与库存',
-  runs: '计划与运算',
-  plans: '计划结果',
-  purchase: '采购管理',
-  production: '生产管理',
-  ai: 'AI 与 MCP',
-  integration: '集成（企业版）',
-  admin: '系统设置',
+  ai: 'AI 助手',
+  supplyChain: '供应链管理',
+  plan: '计划管理',
+  foundation: '基础管理',
 } as const;
 
 /**
@@ -153,51 +155,49 @@ export function buildMrpNavItems(options: {
   });
 
   const items: NavItem[] = [
-    /* 概览 —— 直达工作台（IA 规范：`/runs` 作为首页） */
-    item('mrp-03-overview', '运算工作台', '/runs', MRP_MODULES.overview, MRP_GROUPS.runs),
+    /* 概览 —— rail 首位独立项（批10 · doc 100：不入四类，对标金蝶「首页」惯例；group 缺省 = 无组头置顶） */
+    item('mrp-03-overview', '运算工作台', '/runs', MRP_MODULES.overview, ''),
 
-    /* 数据准备 —— 5.2 组织与账套 + 5.3 主数据（4 条） */
-    item('mrp-19', '组织与账套', '/settings/organizations', MRP_MODULES.prepare, MRP_GROUPS.org),
-    item('mrp-06', '物料档案', '/master/materials', MRP_MODULES.prepare, MRP_GROUPS.master),
-    item('mrp-07', 'BOM 版本与行', '/master/bom', MRP_MODULES.prepare, MRP_GROUPS.master),
-    item('mrp-08', '供应商与客户', '/master/partners', MRP_MODULES.prepare, MRP_GROUPS.master),
-    item('mrp-09', '工作日历', '/master/calendar', MRP_MODULES.prepare, MRP_GROUPS.master),
+    /* 基础管理（批10）：组织与账套 + 主数据（4 条）——组内相对顺序沿用既有形态 */
+    item('mrp-19', '组织与账套', '/settings/organizations', MRP_MODULES.prepare, MRP_GROUPS.foundation),
+    item('mrp-06', '物料档案', '/master/materials', MRP_MODULES.prepare, MRP_GROUPS.foundation),
+    item('mrp-07', 'BOM 版本与行', '/master/bom', MRP_MODULES.prepare, MRP_GROUPS.foundation),
+    item('mrp-08', '供应商与客户', '/master/partners', MRP_MODULES.prepare, MRP_GROUPS.foundation),
+    item('mrp-09', '工作日历', '/master/calendar', MRP_MODULES.prepare, MRP_GROUPS.foundation),
 
-    /* 需求 —— 5.4 需求管理（3 条 → 直达 + 页内页签） */
-    item('mrp-10', '预测批次与行', '/demand/forecasts', MRP_MODULES.demand, MRP_GROUPS.demand),
-    // doc 90 · 投放生成链：采购申请 / 生产订单（个人版单据化；业务域组名）
-    item('mrp-24', '采购申请', '/demand/requisitions', MRP_MODULES.demand, MRP_GROUPS.purchase),
-    item('mrp-25', '生产订单', '/production-orders', MRP_MODULES.compute, MRP_GROUPS.production),
-    item('mrp-11', '销售订单', '/demand/orders', MRP_MODULES.demand, MRP_GROUPS.demand),
-    item('mrp-12', '需求池', '/demand/pool', MRP_MODULES.demand, MRP_GROUPS.demand),
+    /* 供应链管理（批10）：需求 + 投放生成链两屏 */
+    item('mrp-10', '预测批次与行', '/demand/forecasts', MRP_MODULES.demand, MRP_GROUPS.supplyChain),
+    // doc 90 · 投放生成链：采购申请 / 生产订单（个人版单据化）
+    item('mrp-24', '采购申请', '/demand/requisitions', MRP_MODULES.demand, MRP_GROUPS.supplyChain),
+    item('mrp-25', '生产订单', '/production-orders', MRP_MODULES.compute, MRP_GROUPS.supplyChain),
+    item('mrp-11', '销售订单', '/demand/orders', MRP_MODULES.demand, MRP_GROUPS.supplyChain),
+    item('mrp-12', '需求池', '/demand/pool', MRP_MODULES.demand, MRP_GROUPS.supplyChain),
 
-    /* 供应 —— 5.5 供应与库存（2 条 → 直达） */
-    item('mrp-13', '库存快照', '/supply/inventory', MRP_MODULES.supply, MRP_GROUPS.supply),
-    item('mrp-14', '供应批次', '/supply/batches', MRP_MODULES.supply, MRP_GROUPS.supply),
+    /* 供应（批8 口径不变：个人版撤入口，见下方 editionFiltered；批10 归类入供应链管理） */
+    item('mrp-13', '库存快照', '/supply/inventory', MRP_MODULES.supply, MRP_GROUPS.supplyChain),
+    item('mrp-14', '供应批次', '/supply/batches', MRP_MODULES.supply, MRP_GROUPS.supplyChain),
 
-    /* 运算与计划 —— 5.1 引导 + 5.6 运算 + 5.7 计划结果（4 条 → 下拉） */
-    // 直达落点取「运算任务」：≤3 子项时点主模块就去这里（IA 规范 §3）
-    item('mrp-03', '运算任务', '/runs', MRP_MODULES.compute, MRP_GROUPS.runs),
-    item('mrp-02', '初始化引导', '/setup', MRP_MODULES.compute, MRP_GROUPS.setup),
-    item('mrp-04', '计划结果', '/runs/current/plans', MRP_MODULES.compute, MRP_GROUPS.plans),
+    /* 计划管理（批10）：运算任务 + 计划结果 */
+    item('mrp-03', '运算任务', '/runs', MRP_MODULES.compute, MRP_GROUPS.plan),
+    item('mrp-02', '初始化引导', '/setup', MRP_MODULES.compute, MRP_GROUPS.foundation),
+    item('mrp-04', '计划结果', '/runs/current/plans', MRP_MODULES.compute, MRP_GROUPS.plan),
 
-    /* 系统与集成 —— 5.8 AI 与 MCP / 5.9 集成 / 5.10 系统管理（8 条 → 下拉） */
+    /* AI 助手类（批10）+ 基础管理（系统区） */
     /**
      * doc 68 · Agent 页 S02 对齐批：AI 助手**入口进 rail**（此前助手页绕过统一壳自成一档，
      * rail 里根本没有它 → 与 S02「助手在导航组内」的形状不一致）。
      * 链接落默认新会话入口 `/`；`matchPaths` 让会话中路由 `/agent/sessions/:id` 也点亮同一条
      * （规则本体在 `@mrp/ui/components/navMatch.ts`，根路由只精确匹配根路径，不抢鉴权屏面包屑）。
-     * 分组标题仍取 PRD 05 原词「5.8 AI 与 MCP」，不自创「助手组」标签。
      */
     item('mrp-agent', 'AI 助手', '/', MRP_MODULES.system, MRP_GROUPS.ai, {
       matchPaths: ['/agent/sessions'],
     }),
     item('mrp-15', 'AI 建议', '/ai/suggestions', MRP_MODULES.system, MRP_GROUPS.ai),
     item('mrp-16', 'MCP 调用', '/ai/mcp', MRP_MODULES.system, MRP_GROUPS.ai),
-    item('mrp-20', '语言与区域', '/settings/locale', MRP_MODULES.system, MRP_GROUPS.admin),
-    item('mrp-21', '用户与权限', '/settings/users', MRP_MODULES.system, MRP_GROUPS.admin),
-    item('mrp-22', '审计日志', '/settings/audit', MRP_MODULES.system, MRP_GROUPS.admin),
-    item('mrp-23', '许可与版本', '/settings/license', MRP_MODULES.system, MRP_GROUPS.admin),
+    item('mrp-20', '语言与区域', '/settings/locale', MRP_MODULES.system, MRP_GROUPS.foundation),
+    item('mrp-21', '用户与权限', '/settings/users', MRP_MODULES.system, MRP_GROUPS.foundation),
+    item('mrp-22', '审计日志', '/settings/audit', MRP_MODULES.system, MRP_GROUPS.foundation),
+    item('mrp-23', '许可与版本', '/settings/license', MRP_MODULES.system, MRP_GROUPS.foundation),
   ];
 
   /*
@@ -211,7 +211,7 @@ export function buildMrpNavItems(options: {
     // docs/89 C-5：规范字段 `enterpriseOnly` + 历史别名 `locked` 同值派生（渲染统一走前者）
     const enterpriseOnly = isEnterpriseOnlyRoute(entry.route, edition);
     items.push(
-      item(entry.key, entry.label, entry.route, MRP_MODULES.system, MRP_GROUPS.integration, {
+      item(entry.key, entry.label, entry.route, MRP_MODULES.system, MRP_GROUPS.foundation, {
         enterpriseOnly,
         locked: enterpriseOnly,
         tag: EDITION_TAG_ENTERPRISE,

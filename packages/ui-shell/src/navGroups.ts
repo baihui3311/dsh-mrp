@@ -166,38 +166,30 @@ export function gateTitleOf(item: ShellNavItem, lockedStillNavigable: boolean): 
 }
 
 /**
- * rail 显示序（doc 85 · 用户裁决「业务优先」）：**组与条目内容一字不动，仅组顺序**。
+ * rail 显示序（批10 · doc 100 用户裁决「菜单四大类」）：**大类即新分组键**。
  *
- * ## 原则：rail 显示序与 PRD 章节序**解耦**
+ * ## 原则演进
  *
- * 旧序 = `toSideGroups` 的 PRD 5.1→5.10 章节序（初始化/组织/主数据在前），是「文档结构」序；
- * 用户裁决（行业 ERP 惯例：金蝶/用友/S02 均如此）改为**业务优先**——运算/计划结果等业务组在前，
- * 主数据/组织账套/初始化引导殿后，系统管理最后。**PRD 05 章节编号与 1.4 均不改**
- * （文档结构与 UI 顺序解耦，原则登记于 doc 14）。分组标题仍逐字取 PRD 05 章原词（约束 ② 不变）。
+ * doc 85「业务优先」序（销售管理置首）与 doc 85b 业务域 12 组已被批10 归并取代：
+ * 现为 **AI 助手 → 供应链管理 → 计划管理 → 基础管理** 四类（映射见 MRP05AppShell.tsx MRP_GROUPS，
+ * PRD V2.30 §05 导航注记同批同步）；**概览（运算工作台）无组头置顶不入类**——对标金蝶「首页」惯例。
  *
  * ## 三态一致
  *
  * flyout / 折叠展开 / 窄屏抽屉三档渲染吃同一份 `shellGroups()` 输出 ⇒ 排序只改这一处，三档一致。
  */
 const GROUP_DISPLAY_ORDER: readonly string[] = [
-  '销售管理', // 业务首组（紧跟概览：销售订单/预测/需求池）
-  '采购管理', // doc 88 投放生成链
-  '生产管理', // doc 88 投放生成链
-  '计划与运算', // 5.6
-  '计划结果', // 5.7
-  '供应与库存', // 5.5
-  'AI 与 MCP', // 5.8
-  '集成（企业版）', // 5.9
-  '基础资料', // 5.3（基础资料殿后区起）
-  '组织与账套', // 5.2
-  '初始化引导', // 5.1
-  '系统设置', // 5.10（最后）
+  'AI 助手',
+  '供应链管理',
+  '计划管理',
+  '基础管理',
 ];
 
 const groupDisplayRank = (label: string): number => {
-  // doc 85b · 菜单业务域化：GROUP_DISPLAY_ORDER 现在按**组全名**匹配（组名已去 PRD 章节号）
+  // 批10 · doc 100：无组条目（概览/首页）置顶，不入四类序
+  if (label === '') return -1;
   const index = GROUP_DISPLAY_ORDER.indexOf(label.trim());
-  return index === -1 ? GROUP_DISPLAY_ORDER.length : index; // 未登记组排最后，不遮已登记业务组
+  return index === -1 ? GROUP_DISPLAY_ORDER.length : index; // 未登记组排最后，不遮已登记大类
 };
 
 /**

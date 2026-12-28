@@ -98,14 +98,14 @@ describe('分组聚合（shellGroups：组内容 ≡ 旧壳 toSideGroups；组�
         expect(byLabel(mine), `${String(edition)} ${currentPath} 分组内容与旧壳不一致`).toEqual(byLabel(legacy));
       }
     }
-    // 显示序断言（反向探针：回退 PRD 章节序必红——首组必须是 5.6 运算而非 5.1 引导）
+    // 显示序断言（批10 · doc 100：概览无组头置顶不入类，其后按四类序 AI→供应链→计划→基础）
     const labels = shellGroups(nav({ edition: 'enterprise' })).map((g) => g.label);
-    expect(labels[0]).toBe(MRP_GROUPS.demand);
-    expect(labels[labels.length - 1]).toBe(MRP_GROUPS.admin);
+    expect(labels[0]).toBe(''); // 概览（运算工作台）置顶：无组头独立项
+    expect(labels[1]).toBe(MRP_GROUPS.ai);
+    expect(labels[labels.length - 1]).toBe(MRP_GROUPS.foundation);
     // doc 85b 反向探针修订：组名业务域化后「PRD 章节序」形状已不存在——
     // 回退探针改为「回退『按首次出现顺序聚合』的旧缺陷形状必红」（旧缺陷会把首项组计划与运算排第一）
     // toSideGroups（组内容）与 shellGroups（显示序）组集合一致、顺序按 GROUP_DISPLAY_ORDER：
-    expect(labels[0]).toBe(MRP_GROUPS.demand);
     expect(labels).not.toContain('5.1 初始化引导'); // 业务域化：旧 PRD 章节号组名禁复活
   });
 
@@ -120,35 +120,35 @@ describe('分组聚合（shellGroups：组内容 ≡ 旧壳 toSideGroups；组�
     expect(new Set(out.map((i) => i.key)).size).toBe(items.length);
   });
 
-  it('同名分组合并：`5.6 MRP 运算` 只出一个组头，且两条运算入口都在组内', () => {
+  it('同名分组合并：计划管理只出一个组头（含运算任务与计划结果），概览独立无组（批10 置顶）', () => {
     const groups = shellGroups(nav({ edition: 'enterprise' }));
-    const runs = groups.filter((g) => g.label === MRP_GROUPS.runs);
-    expect(runs, '5.6 被拆成多段（旧「连续相同 group」分段缺陷复活）').toHaveLength(1);
-    const keys = runs[0]!.items.map((i) => i.key);
-    expect(keys).toContain('mrp-03-overview');
+    const plan = groups.filter((g) => g.label === MRP_GROUPS.plan);
+    expect(plan, '计划管理被拆成多段（旧「连续相同 group」分段缺陷复活）').toHaveLength(1);
+    const keys = plan[0]!.items.map((i) => i.key);
     expect(keys).toContain('mrp-03');
+    expect(keys).toContain('mrp-04');
+    // 概览（mrp-03-overview）不入类：无组头独立项，不在计划管理组内
+    const overview = groups.find((g) => g.label === '');
+    expect(overview, '概览应有独立无组头分组').toBeDefined();
+    expect(overview!.items.map((i) => i.key)).toEqual(['mrp-03-overview']);
   });
 
-  it('rail 显示序 = 业务优先（doc 85 用户裁决）：运算→计划→需求→供应→AI→集成→主数据→组织→引导→系统', () => {
+  it('rail 显示序 = 四大类（批10 · doc 100 用户裁决）：概览置顶 → AI 助手 → 供应链管理 → 计划管理 → 基础管理', () => {
     const labels = shellGroups(nav({ edition: 'enterprise' })).map((g) => g.label);
     expect(labels).toEqual([
-      MRP_GROUPS.demand,
-      MRP_GROUPS.purchase,
-      MRP_GROUPS.production,
-      MRP_GROUPS.runs,
-      MRP_GROUPS.plans,
-      MRP_GROUPS.supply,
+      '', // 概览（运算工作台）置顶不入类
       MRP_GROUPS.ai,
-      MRP_GROUPS.integration,
-      MRP_GROUPS.master,
-      MRP_GROUPS.org,
-      MRP_GROUPS.setup,
-      MRP_GROUPS.admin,
+      MRP_GROUPS.supplyChain,
+      MRP_GROUPS.plan,
+      MRP_GROUPS.foundation,
     ]);
-    // 反向探针（doc 85b 修订）：组名去章节号后 compareChapters 无区分度——
-    // 探针改为「回退探针：若显示序首组回到旧『计划与运算』（mrp-03-overview 首项组的首次出现序形状）必红」
-    expect(labels[0], '显示序不得回退首次出现序（旧缺陷形状）').toBe(MRP_GROUPS.demand);
-    // 5.10 数值序防回归语义保留在「组内条目」层不变；章节号本身仍只用于图标映射（NAV_GROUP_ICON_BY_CHAPTER）
+    // 反向探针（批10）：若显示序回到旧 12 组业务域形状（如首组「销售管理」）必红——
+    // 归并后 GROUP_DISPLAY_ORDER 只含四类，任何旧组名都是未登记组（排最后），首组必不是它
+    expect(labels[0], '概览必须置顶（不入四类）').toBe('');
+    expect(labels).toHaveLength(5);
+    // 反向探针（批10）：概览置顶是无组条目（label=''），首组若回到任何**有名**组（含旧组名）即判红——
+    // 旧 12 组名在四类序表里未登记必排最后，首组不可能是有名组
+    expect(labels[0], '显示序不得回退（概览置顶，首组必须无组头）').toBe('');
   });
 
   it('分组标题逐字取 PRD 05 章原词，壳层不美化、不缩写', () => {
@@ -170,7 +170,8 @@ describe('分组聚合（shellGroups：组内容 ≡ 旧壳 toSideGroups；组�
 
   it('groupLabelOf 回查分组；找不到的键回空串（面包屑不编造分组）', () => {
     const items = nav({ edition: 'enterprise' });
-    expect(groupLabelOf(items, 'mrp-06')).toBe(MRP_GROUPS.master);
+    expect(groupLabelOf(items, 'mrp-06')).toBe(MRP_GROUPS.foundation);
+    expect(groupLabelOf(items, 'mrp-03-overview')).toBe(''); // 概览不入类（批10）
     expect(groupLabelOf(items, 'not-a-key')).toBe('');
   });
 });

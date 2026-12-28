@@ -133,7 +133,7 @@ export function MRP22Audit({ timeZone }: MRP22AuditProps = {}) {
 
   return (
     <div className="mrp-page">
-      <PageHeader title="审计与备份" subtitle="审计日志只读；备份文件含校验值。" />
+      <PageHeader title="审计与备份" />
       <Card>
         <CardHeader title="审计日志" />
         <CardContent>

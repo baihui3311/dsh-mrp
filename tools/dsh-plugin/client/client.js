@@ -16,7 +16,9 @@
  *     —— 左栏侧边栏「BHMRP」项（icon + 中文名）。
  */
 window.__ModuleLoader__.load({
-  id: '@bhmrp/dsh-plugin',
+  // 注册 id 必须与插件包名（package.json name）逐字一致——宿主按插件名校验注册，
+  // 不一致即「loaded without registering "dsh-plugin-bhmrp-personal"」拒载。
+  id: 'dsh-plugin-bhmrp-personal',
   factory: (require) => {
     const jsx = require('react/jsx-runtime').jsx
     const iframeStyle = {

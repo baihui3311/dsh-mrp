@@ -120,9 +120,9 @@ export function MRP19Organization({ permissions, createOrg }: MRP19OrganizationP
 
   return (
     <div className="mrp-page">
-      <PageHeader title="组织" subtitle="组织编码创建后不可改；停用组织不参与新运算但保留历史数据。" />
+      <PageHeader title="组织" />
       <Card>
-        <CardHeader title="组织列表" description="只显示当前账号可见的组织。" />
+        <CardHeader title="组织列表" />
         <CardContent>
           <DataState state={res} hasData={(d) => d.items.length > 0} emptyTitle="暂无组织" emptyText="当前账号没有可见组织。">
             {(data) => (

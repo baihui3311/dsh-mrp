@@ -224,7 +224,7 @@ export function MRP02Setup({ orgId, setupApi, expectedSetupVersion, onCompleted 
     <div className="mrp-page">
       <PageHeader
         title="初始化引导"
-        subtitle="阶段一：数据就绪；阶段二：首次运算。"
+       
         actions={
           <SegmentedControl<PhaseKey>
             options={[
@@ -319,7 +319,7 @@ export function MRP02Setup({ orgId, setupApi, expectedSetupVersion, onCompleted 
 
       {/* 引导任务 */}
       <Card>
-        <CardHeader title="引导任务" description="任务状态会自动刷新。" />
+        <CardHeader title="引导任务" />
         <CardContent>
           <DataState
             state={tasks}
@@ -351,7 +351,7 @@ export function MRP02Setup({ orgId, setupApi, expectedSetupVersion, onCompleted 
 
       {/* 引导步骤向导 */}
       <Card>
-        <CardHeader title="引导步骤" description="定位规则：第一个未完成且前置已完成的步骤。" />
+        <CardHeader title="引导步骤" />
         <CardContent>
           <DataState
             state={steps}
@@ -380,7 +380,6 @@ export function MRP02Setup({ orgId, setupApi, expectedSetupVersion, onCompleted 
         open={purgeOpen}
         onOpenChange={setPurgeOpen}
         title="清除示例数据"
-        description="清除前请确认预览条数。预览条数与实际删除条数必须一致。"
         footer={
           <>
             <Button variant="ghost" onClick={() => setPurgeOpen(false)}>

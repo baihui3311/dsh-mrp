@@ -131,7 +131,7 @@ export function MRP10ForecastsView({
   ];
   return (
     <div className="mrp-page">
-      <PageHeader title="预测批次与行" subtitle="周一起始周桶；确认导入后写入有效预测池，源批次不被改动。" />
+      <PageHeader title="预测批次与行" />
       {notice ? (
         <Badge tone="success" role="status">
           {notice}
@@ -187,7 +187,6 @@ export function MRP10ForecastsView({
       <Card>
         <CardHeader
           title="预测行"
-          description="周桶起始日必须是周一；物料按「编码 · 名称」显示。"
           action={
             writable ? (
               <Button variant="secondary" onClick={onOpenLineCreate}>
@@ -255,7 +254,6 @@ export function ForecastBatchFormDialog({
     <FormDialog
       open={open}
       title={mode === 'create' ? '新增预测批次' : '编辑预测批次'}
-      description="批次号组织内唯一且不超过 64 个字符；来源批次为 Excel / ERP 外部批次追溯依据。"
       submitLabel={mode === 'create' ? '创建批次' : '保存修改'}
       submitting={submitting}
       error={error}
@@ -376,7 +374,6 @@ export function ForecastLineFormDialog({
     <FormDialog
       open={open}
       title={mode === 'create' ? '新增预测行' : '编辑预测行'}
-      description="周桶起始日必须是周一（YYYY-MM-DD）；预测数量必须大于 0。"
       submitLabel={mode === 'create' ? '创建预测行' : '保存修改'}
       submitting={submitting}
       error={error}

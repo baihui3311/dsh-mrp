@@ -67,7 +67,6 @@ export function AgentOverviewCards({
       <article className="mrp-agent-card" data-testid="agent-card-activity">
         <header className="mrp-agent-card-head">
           <b>活跃轨迹</b>
-          <span className="mrp-agent-card-scope">{activity.scopeNote}</span>
         </header>
         {activity.state !== 'ready' ? (
           <p className="mrp-agent-card-empty" role={activity.state === 'unavailable' ? 'status' : undefined}>
@@ -75,7 +74,7 @@ export function AgentOverviewCards({
           </p>
         ) : activity.total === 0 ? (
           <p className="mrp-agent-card-empty">
-            近 {String(activity.weeks)} 周没有会话记录。热力会在你发起对话后出现，这里不预先画格子。
+            暂无会话记录。
           </p>
         ) : (
           <>
@@ -105,7 +104,6 @@ export function AgentOverviewCards({
       <article className="mrp-agent-card" data-testid="agent-card-recent">
         <header className="mrp-agent-card-head">
           <b>最近对话</b>
-          <span className="mrp-agent-card-scope">按更新时间</span>
         </header>
         {recentState === 'loading' ? (
           <p className="mrp-agent-card-empty" role="status">

@@ -390,7 +390,7 @@ describe('③④ 屏规格与诚实空态（整屏静态渲染）', () => {
       }),
     );
     expect(html).toContain('例外工作台');
-    expect(html).toContain('按例外码筛选这次运算的待处置行');
+    // 批11 降噪：卡头操作说明句已删，筛选控件（例外码/全部级别）自解释
     expect(html).toContain('例外码');
     expect(html).toContain('全部级别');
     // 取数在挂载时发起（node 环境不跑 effect，故只机检接线；真实点击与渲染属浏览器验收）

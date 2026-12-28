@@ -155,7 +155,7 @@ export function MRP21Users({ permissions, createUser }: MRP21UsersProps) {
 
   return (
     <div className="mrp-page">
-      <PageHeader title="用户与权限" subtitle="按角色与组织裁剪菜单与数据范围；管理员不能代替审批人确认。" />
+      <PageHeader title="用户与权限" />
       <Card>
         <CardHeader title="账号列表" />
         <CardContent>
@@ -187,7 +187,6 @@ export function MRP21Users({ permissions, createUser }: MRP21UsersProps) {
         <Card>
           <CardHeader
             title="新增用户"
-            description={`密码至少 ${PASSWORD_MIN_LENGTH} 位；授权组织默认为当前可见组织（标准版单组织）。`}
           />
           <CardContent>
             <div style={{ display: 'grid', gap: 10, maxWidth: 460 }}>
