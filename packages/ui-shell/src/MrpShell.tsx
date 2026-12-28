@@ -238,7 +238,8 @@ const DEFAULT_IDENTITY: Required<Omit<MrpShellIdentity, 'footer'>> & { readonly 
   brandNote: '制造资源计划',
   railLabel: 'MRP 主菜单',
   homePath: '/runs',
-  footer: 'BHMRP · 本地部署 · 数据保存在本机，可随时导出与备份',
+  // 批16（doc 108 · 批11 漏网收口）：页脚「本地部署」说明按用户裁决删除——缺省空串，footer 插槽对空值不渲染容器
+  footer: '',
 };
 
 /** Rail 展开态 / 分组收起态的持久化 key（S02 用 `s02-*`，这里换 MRP 前缀避免撞 key） */
@@ -1078,7 +1079,7 @@ export function MrpShell({
 
         {/* 页脚走身份位：三条线的页脚**语义不同**（MRP 本地部署 / KPT 我方服务器 + 职责分离声明），
             统一成一句就是假话，故各线自持文案、壳只给位置（调研 §3.2 `footer` 插槽） */}
-        <footer className={shell.footer}>{footer}</footer>
+        {footer ? <footer className={shell.footer}>{footer}</footer> : null}
       </div>
 
       {/*

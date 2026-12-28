@@ -37,14 +37,23 @@ try:
     edit('packages/server/test/coarseRateLimit.test.ts',
      ("    for (const file of ['apps/personal/server/main.ts', 'apps/enterprise/server/main.ts']) {",
       "    for (const file of ['apps/personal/server/main.ts']) { // doc 86 · 子集：企业版不在 staging"))
-    edit('apps/personal/test/licenseFeatureRoutes.test.ts',
-     ("const ENTERPRISE_MAIN = join(REPO, 'apps/enterprise/server/main.ts');\n", ''),
-     ("    for (const file of [PERSONAL_MAIN, ENTERPRISE_MAIN]) {", "    for (const file of [PERSONAL_MAIN]) {"),
-     ("""    expect(stripComments(readFileSync(ENTERPRISE_MAIN, 'utf8'))).toContain(
+    # licenseFeatureRoutes（批13 后新形状：常量删 + 两处 for 全换 + import 断言换；幂等）
+    p = DST / 'apps/personal/test/licenseFeatureRoutes.test.ts'
+    t = p.read_text()
+    old = "const ENTERPRISE_MAIN = join(REPO, 'apps/enterprise/server/main.ts');\n"
+    if t.count(old) == 1:
+        t = t.replace(old, '')
+    n = t.count("    for (const file of [PERSONAL_MAIN, ENTERPRISE_MAIN]) {")
+    if n >= 1:
+        t = t.replace("    for (const file of [PERSONAL_MAIN, ENTERPRISE_MAIN]) {", "    for (const file of [PERSONAL_MAIN]) {")
+    old2 = '''    expect(stripComments(readFileSync(ENTERPRISE_MAIN, 'utf8'))).toContain(
       "from '../../personal/server/licenseRules'",
-    );""",
-      """    // doc 86 · 开源子集：企业版不在 staging，其同源断言剔除（personal 同目录 import 形状）
-    expect(stripComments(readFileSync(PERSONAL_MAIN, 'utf8'))).toContain("from './licenseRules';");"""))
+    );'''
+    if t.count(old2) == 1:
+        t = t.replace(old2, '''    // doc 86 · 开源子集：企业版不在 staging，其同源断言剔除（personal 同目录 import 形状）
+    expect(stripComments(readFileSync(PERSONAL_MAIN, 'utf8'))).toContain("from './licenseRules';");''')
+    p.write_text(t)
+    print('✔ licenseFeatureRoutes')
     edit('apps/personal/test/rateLimitBuckets.test.ts',
      ("""    join(REPO, 'apps/enterprise/server/main.ts'),
     join(REPO, '../rolling/packages/rolling-server/src/index.ts'),

@@ -171,9 +171,10 @@ describe('MRP 缺省渲染不变（不传三个新 props）', () => {
     expect(SHELL_SRC).toContain("homePath: '/runs'");
   });
 
-  it('页脚仍是 MRP 的本地部署说明（KPT 的「我方服务器部署」不得渗入）', () => {
-    expect(html).toContain('BHMRP · 本地部署 · 数据保存在本机，可随时导出与备份');
+  it('批16（doc 108 · 批11 漏网收口）：页脚本地部署说明已删（插槽对空值不渲染；KPT 文案不得渗入）', () => {
+    expect(html).not.toContain('BHMRP · 本地部署 · 数据保存在本机，可随时导出与备份');
     expect(html).not.toContain('我方服务器部署');
+    expect(html).not.toContain('mrp-shell__footer'); // 容器也不渲染（footer 空值分支）
   });
 
   it('许可三态、组织徽标、语言+主题两颗按钮、AccountMenu 全在场', () => {
