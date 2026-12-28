@@ -116,7 +116,11 @@ try:
     p = DST / 'packages/server/test/auditCoverage.test.ts'
     t = p.read_text()
     m = re.search(r"  it\('portal 另行处理：管理写路由走 portal_audit_log[\s\S]*?\n  \}\);\n", t)
-    assert m, 'audit portal'
+    if m:
+        t = t.replace(m.group(0), "  // doc 86 · 开源子集：portal 审计对照机检剔除（key-portal 不在 staging；MRP 线审计断言保留）\n")
+        print('✔ auditCoverage portal')
+    else:
+        print('↷ auditCoverage portal 已剔除（幂等跳过）')
     p.write_text(t.replace(m.group(0), "  // doc 86 · 开源子集：portal 审计对照机检剔除（key-portal 不在 staging；MRP 线审计断言保留）\n"))
     print('✔ auditCoverage portal')
     edit('packages/server/test/licenseLimits.test.ts',
@@ -128,9 +132,11 @@ try:
     p = DST / 'packages/server/test/licenseLimits.test.ts'
     t = p.read_text()
     m = re.search(r"    // 合成回归 A：企业版不挂载 → 抓得到[\s\S]*?expect\(enterpriseNoVerify\)\.not\.toContain\('verify:'\);\n", t)
-    assert m, 'll A/B'
-    p.write_text(t.replace(m.group(0), ''))
-    print('✔ licenseLimits A/B')
+    if m:
+        p.write_text(t.replace(m.group(0), ''))
+        print('✔ licenseLimits A/B')
+    else:
+        print('↷ licenseLimits A/B 已剔除（幂等跳过）')
     edit('packages/server/test/publicPathPolicy.test.ts',
      ("    join(REPO, 'apps/enterprise/server'),\n", ''),
      ("""  it('两个入口都接了同一份守卫与规则表（企业版此前根本没接 roleGuard —— P0）', () => {""",
@@ -165,8 +171,8 @@ const PORTAL_CTX = readFileSync(join(REPO, 'apps/key-portal/server/context.ts'),
     p = DST / 'apps/personal/test/personalRateLimit.test.ts'
     t = p.read_text()
     m = re.search(r"  it\('key-portal 早已接了真限流[\s\S]*?\n  \}\);\n", t)
-    assert m, 'prl portal'
-    t = t.replace(m.group(0), "  // doc 86 · 开源子集：key-portal 限流对照断言剔除（portal http/context 不在 staging）\n")
+    if m:
+        t = t.replace(m.group(0), "  // doc 86 · 开源子集：key-portal 限流对照断言剔除（portal http/context 不在 staging）\n")
     p.write_text(t)
     print('✔ personalRateLimit portal')
     edit('packages/ui/test/editionGatedNav.test.ts',
@@ -179,8 +185,9 @@ const ROLLING_SHELL_NAV_SRC = readFileSync(join(ROLLING_ROOT, 'apps/preview/src/
     p = DST / 'packages/ui/test/editionGatedNav.test.ts'
     t = p.read_text()
     m = re.search(r"  it\('⑤ 跨线一致：滚动线用\*\*同一个字段名与同一份共享实现\*\*（不再自带 `enterpriseOnly` 声明）', \(\) => \{[\s\S]*?\n  \}\);\n", t)
-    assert m, 'eg ⑤'
-    p.write_text(t.replace(m.group(0), "  // doc 86 · 开源子集：滚动线跨线门禁对照用例剔除（rolling 不在 staging）\n"))
+    if m:
+        t = t.replace(m.group(0), "  // doc 86 · 开源子集：滚动线跨线门禁对照用例剔除（rolling 不在 staging）\n")
+    p.write_text(t)
     print('✔ editionGatedNav')
     edit('screens/test/errorHandlingFollowups.test.ts',
      ("import { portalApi } from '../../apps/key-portal/web/src/api';\n", ''),
@@ -191,7 +198,9 @@ const ROLLING_SHELL_NAV_SRC = readFileSync(join(ROLLING_ROOT, 'apps/preview/src/
     t = p.read_text()
     t = t.replace("join(REPO, 'mrp/", "join(REPO, '")
     m = re.search(r"describe\('docs/84 · 缺陷 1：KPT 会话检查只认 401[\s\S]*?\n\}\);\n", t)
-    assert m, 'efh describe'
+    print('↷ errorHandlingFollowups KPT 套件已剔除或不存在（幂等跳过）') if False else None
+    if m:
+        t = t.replace(m.group(0), "// doc 86 · 开源子集：KPT 会话检查对照套件整体剔除\n")
     t = t.replace(m.group(0), "// doc 86 · 开源子集：KPT 会话检查对照套件整体剔除（key-portal/web 不在 staging）\n")
     old = """/** `session()` 实际抛出的类型是 ApiError（`request()` 映射），不是 PortalError */
 function sessionRejectsWith(status: number): Promise<never> {

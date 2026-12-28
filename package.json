@@ -18,6 +18,8 @@
     "gate:typecheck": "tsc --noEmit -p tsconfig.json --pretty false"
   },
   "dependencies": {
+    "@hugeicons/core-free-icons": "^4.5.2",
+    "@hugeicons/react": "^1.1.11",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^6.28.0",
