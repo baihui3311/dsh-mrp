@@ -248,8 +248,8 @@ describe('doc 75 · BHMRP Harness 插件（mocked-ctx）', () => {
       engines: { dsh: string; node: string };
     };
     assert.equal(pkg.name, 'dsh-plugin-bhmrp-personal');
-    // 实测装载/运行的宿主版本（doc 83 实机 0.4.0-alpha.1）；升级实测后再改此字面
-    assert.equal(pkg.engines.dsh, '0.4.0-alpha.1');
+    // 实测装载/运行的宿主版本（2026-12-28 实机 dsh 0.2.1-rc.5，随宿主升级实测更新）
+    assert.equal(pkg.engines.dsh, '0.2.1-rc.5');
     assert.equal(pkg.engines.node, '>=22.13.0'); // 公司模板下限
   });
 });
