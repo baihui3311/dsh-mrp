@@ -420,6 +420,10 @@ export function apply(ctx: HarnessContext, config: BhmrpPluginConfig = {}): void
       if (key === 'content-length' || key === 'transfer-encoding') return
       outHeaders[key] = value
     })
+    // 批16（doc 108 · SSO 未生效根因②）：前端登录态判定依赖本地令牌（api-client localStorage）——
+    // 桥注入只让单次请求通，前端仍显「未登录」。桥生效时在响应头回填会话令牌，api-client
+    // 读到即 `setSessionToken` 自愈（standalone 无此头 ⇒ 永不触发）。
+    if (usedSsoToken && ssoToken !== null) outHeaders['x-bhmrp-session'] = ssoToken
     outgoing.writeHead(upstream.status, outHeaders)
     // GET 也要回上游响应体（此前三元把无请求体的 GET 一并置空 ⇒ 反代响应空体，真机暴露）
     const bytes = incoming.method === 'HEAD' ? undefined : new Uint8Array(await upstream.arrayBuffer())

@@ -288,6 +288,11 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
         throw await parseApiError(response, path);
       }
 
+      // 批16（doc 108 · SSO 桥回填）：DSH 反代对注入过 SSO 会话的响应带 `x-bhmrp-session` 头——
+      // 本地无令牌时回填一次，前端登录态显示与后续请求随之自愈。standalone 无此响应头 ⇒ 永不触发。
+      const bridgedSession = response.headers.get('x-bhmrp-session');
+      if (bridgedSession && !getSessionToken()) setSessionToken(bridgedSession);
+
       return (await response.json()) as T;
     },
 

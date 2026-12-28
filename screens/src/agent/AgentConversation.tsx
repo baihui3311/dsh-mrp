@@ -243,7 +243,7 @@ export function AgentConversationView({
                 <button
                   key={suggestion.id}
                   type="button"
-                  className={`mrp-agent-suggestion mrp-agent-suggestion--${suggestion.tone}`}
+                  className="mrp-agent-suggestion"
                   disabled={busy || !canAsk}
                   onClick={() => onSendSuggestion(suggestion)}
                 >

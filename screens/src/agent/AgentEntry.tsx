@@ -98,7 +98,7 @@ export function AgentEntryView({
             <button
               key={suggestion.id}
               type="button"
-              className={`mrp-agent-chip-btn mrp-agent-chip-btn--${suggestion.tone}`}
+              className="mrp-agent-chip-btn"
               data-testid={`agent-chip-${suggestion.id}`}
               data-sends="false"
               disabled={sendBlocked || onPickChip === undefined}

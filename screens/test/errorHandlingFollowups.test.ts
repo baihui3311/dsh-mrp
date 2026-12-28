@@ -26,6 +26,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, countComponentMatches } from '@mrp/api-client';
 import { decideApprovalMode, licenseBaselineComponents } from '../src/auth/AUTH03Transfer';
+import { App as KptApp } from '../../apps/key-portal/web/src/App';
 
 /**
  * docs/85：`renderToStaticMarkup` 不执行 useEffect，而 App 的会话检查在 useEffect 里。
