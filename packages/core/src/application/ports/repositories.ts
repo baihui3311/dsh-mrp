@@ -198,7 +198,26 @@ export interface SupplyRepo {
 
 /* ───────────── 快照与运算 ───────────── */
 
+export interface FrozenRunInput {
+  snapshotDate: string;
+  materials: Material[];
+  orders: SalesOrderLine[];
+  forecasts: ForecastLine[];
+  batches: ForecastBatch[];
+  versions: BomVersion[];
+  bomLines: BomLine[];
+  inventory: [string, InventoryPosition][];
+  inventorySourceIsSample: boolean;
+  supplyBatches: SupplyBatchRecord[];
+  grossOnly: boolean;
+  params: RunParametersRecord;
+  calendarRecord?: WorkCalendar;
+  exceptions: CalendarException[];
+  locks: [string, import('../../domain/plan/planLock').LockedPlanLine][];
+}
+
 export interface SnapshotHeader {
+  frozenInput?: string;
   snapshotNo: string;
   organizationId: string;
   snapshotDate: string;
@@ -285,18 +304,13 @@ export interface SnapshotRepo {
     /**
      * doc 81 · O9 必须修 #4：**幽灵块治理**。`true` = 数据在实现内内存留存、许可内删除后
      * **不写盘**，NDJSON 段随 `SnapshotArchiveResult.content` 返回；调用方必须在**所在事务
-     * 提交之后**经 {@link SnapshotRepo.writeArchiveFile} 落盘 —— 提交失败 ⇒ 无文件也无删除；
-     * 提交成功后写盘失败 ⇒ 数据已删不可逆，调用方补登记问题行与人工恢复指引。
+     * 提交之前**经 {@link SnapshotRepo.writeArchiveFile} 落盘，写失败回滚删除。
      * 缺省 `false` = 旧形状（先落盘再删）。
      */
     readonly deferFileWrite?: boolean;
   }): Promise<SnapshotArchiveResult>;
 
-  /**
-   * doc 81 · O9 必须修 #4：归档文件落盘（**只在事务提交之后**调用；实现应重试一次，
-   * 两次都失败抛错，由调用方补登记）。未提供该方法的实现（旧假件）⇒ 调用方**不得启用**
-   * defer 模式（宁可走旧的先落盘再删，不可删了数据又没有写通道）。
-   */
+  /** 事务提交前发布完整归档，调用方负责重试。 */
   writeArchiveFile?(input: { archiveFile: string; content: string }): Promise<void>;
 }
 
@@ -316,7 +330,7 @@ export interface SnapshotArchiveResult {
   readonly deletedHeader: number;
   readonly deletedLines: number;
   readonly archiveFile: string;
-  /** doc 81 · O9 必须修 #4：defer 模式返回的 NDJSON 段（事务提交后由调用方落盘） */
+  /** doc 81 · O9 必须修 #4：defer 模式返回的 NDJSON 段（事务提交前由调用方落盘） */
   readonly content?: string;
 }
 

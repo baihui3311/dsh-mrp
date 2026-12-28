@@ -46,7 +46,7 @@ export interface SnapshotRetentionArchived {
   readonly deletedLines: number;
 }
 
-/** doc 81 · O9 必须修 #4：事务提交后归档文件写盘失败（数据已删不可逆，必须如实报 + 人工恢复指引） */
+/** 兼容原有的归档失败记录类型。 */
 export interface SnapshotRetentionWriteFailure {
   readonly snapshotNo: string;
   readonly archiveFile: string;
@@ -62,7 +62,7 @@ export interface SnapshotRetentionResult {
   /** 额度之外因引用而保留的份数（实际留存 = min(额度) + 这个数，必须如实报） */
   readonly keptBeyondQuota: number;
   readonly candidateCount: number;
-  /** doc 81 · O9 必须修 #4：提交后写盘失败清单（空 = 全部落盘成功或未启用 defer） */
+  /** 兼容旧调用方。写入失败现在抛错并回滚。 */
   readonly writeFailures: readonly SnapshotRetentionWriteFailure[];
 }
 
@@ -170,15 +170,8 @@ export async function pruneSnapshotRetention(
   }
 
   const archived: SnapshotRetentionArchived[] = [];
-  /*
-   * doc 81 · O9 必须修 #4：**幽灵块治理**。defer 模式（端口提供 writeArchiveFile 时启用）：
-   * 事务内只做「内存收集 + 许可内删除」⇒ 提交失败 = 无文件也无删除（归档与库账实一致）；
-   * 提交成功后数据已删不可逆，此刻才把 NDJSON 段落盘（实现内重试一次），
-   * 写盘失败逐份补进 `writeFailures` 由调用方（runMrp）落审计与人工恢复指引。
-   * 端口未提供写通道（旧假件）⇒ 退回旧形状（先落盘再删）：宁可旧顺序，不可删了数据没有写通道。
-   */
+  // 归档成功才允许删除事务提交，失败由调用方记录并保留原件。
   const deferSupported = typeof deps.snapshotRepo.writeArchiveFile === 'function';
-  const pendingWrites: { snapshotNo: string; archiveFile: string; content: string }[] = [];
   await deps.unitOfWork.transaction(async () => {
     for (const candidate of prune) {
       const archiveFile = input.archiveFileFor?.(input.orgId, candidate.snapshotNo) ?? '';
@@ -195,27 +188,20 @@ export async function pruneSnapshotRetention(
         deletedHeader: result.deletedHeader,
         deletedLines: result.deletedLines,
       });
-      if (result.content !== undefined && result.content !== '') {
-        pendingWrites.push({ snapshotNo: candidate.snapshotNo, archiveFile, content: result.content });
+      if (deferSupported && result.deletedHeader > 0) {
+        if (!result.content) throw new Error('归档内容为空');
+        const write = { archiveFile, content: result.content };
+        try {
+          await deps.snapshotRepo.writeArchiveFile!(write);
+        } catch {
+          await deps.snapshotRepo.writeArchiveFile!(write);
+        }
       }
     }
   });
-  const writeFailures: SnapshotRetentionWriteFailure[] = [];
-  for (const write of pendingWrites) {
-    try {
-      await deps.snapshotRepo.writeArchiveFile!({ archiveFile: write.archiveFile, content: write.content });
-    } catch {
-      try {
-        await deps.snapshotRepo.writeArchiveFile!({ archiveFile: write.archiveFile, content: write.content });
-      } catch {
-        // 两次都失败：数据已删不可逆 —— 如实补登记（文件路径是调用方配置的归档位置，可作恢复指引）
-        writeFailures.push({ snapshotNo: write.snapshotNo, archiveFile: write.archiveFile });
-      }
-    }
-  }
   return {
     enabled: true,
-    writeFailures,
+    writeFailures: [],
     reason: `按额度 ${String(retention)} 份清理 ${String(archived.length)} 份未引用的旧快照（候选 ${String(candidates.length)} 份）。`,
     retention,
     archived,

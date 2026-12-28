@@ -41,5 +41,11 @@ export function floorZero(value: number): number {
 /** 向上取整到倍数 */
 export function ceilToMultiple(value: number, multiple: number): number {
   if (multiple <= 0) return value;
-  return Math.ceil(q6(value / multiple)) * multiple;
+  // 按数量精度整数化，不能先舍入商，否则略高于整批的需求会少订一批。
+  const scale = 10 ** QTY_SCALE;
+  const units = BigInt(Math.round(q4(value) * scale));
+  const batch = BigInt(Math.round(q4(multiple) * scale));
+  if (!batch) return value;
+  const count = units / batch + (units % batch > 0n ? 1n : 0n);
+  return Number(count * batch) / scale;
 }

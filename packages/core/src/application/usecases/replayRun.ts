@@ -1,37 +1,7 @@
-/**
- * 重放 —— R-14。
- *
- * 验收口径：「同一运算编号按原输入重放，计划行数、建议量、需求日完全一致」。
- *
- * 设计要点：
- * 1. **算法版本闸门**：`runMrp` 在运算任务上记录了 `algorithmVersion`。
- *    只有原运算的算法版本与当前 `ALGORITHM_VERSION` 一致才允许重放；
- *    不一致说明内核已变更，原结果不可复现 —— 直接拒绝，而不是"跑一遍看看像不像"。
- * 2. **按原输入重放**：库存快照与供应批次按快照号固化且只允许追加，
- *    因此重放读取的是**原运算的 `snapshotNo`**（原输入），而不是新快照号。
- *    物料 / BOM / 需求没有快照副本，只能读当前值 —— 这正是要靠
- *    `inputHash` 校验的地方。
- *    **运算参数例外**（M1 · A-2 接线，PRD 6.4 / 7.4 重放判定第三元素）：
- *    参数版本随快照落库，故按 `original.parameterVersion` 解析应当使用的参数 ——
- *    版本一致用当前参数；不一致且能按版本取到历史记录则**用历史参数**
- *    （「历史快照仍按当时参数展示」）；取不到则回退当前参数但**显式告警**，
- *    不把「按新参数跑出来的结果」伪装成忠实重放。解析口径见
- *    `domain/plan/runParameters.ts` 的 `resolveReplayParameters()`。
- * 3. **输入漂移不静默**：用与 `runMrp` 完全相同的序列化口径重算输入哈希，
- *    与原运算的 `inputHash` 比对。漂移时**照常执行**（否则无从对比），
- *    但在返回值里显式标记 `inputHashDrifted` / `faithful=false` 并给出告警，
- *    不把漂移后的结果伪装成一次可信重放。
- * 4. **快照只追加**：重放写一条**新的**运算任务与快照头，原运算的任务行、
- *    计划行、快照行一律不更新、不删除（PRD 5.5.1）。
- * 5. **不重写算法**：六个阶段全部复用内核函数（offsetDemand / explodeBom /
- *    backwardSchedule / computeShortage / rollUpShortages / applyLotSizing 已在 explodeBom 内）。
- *    编排逻辑与 `runMrp` 有意保持同构，故按原样复制少量编排；
- *    M1 起两边的领域调用（问题构造器、参数归一、参数版本解析）已统一收口到
- *    `domain/plan/` 下的同一份实现，不再各写一遍字面量。
- */
+/** 历史重放使用原轮输入、日历、业务日期和当时生效的锁定值。 */
 import { DomainError } from '../../domain/errors/codes';
 import { redactInternalError } from '../../domain/errors/redact';
-import { resolveOrgTimeZoneFor, todayInTimeZone } from '../../shared/date';
+import { addDays } from '../../shared/date';
 import { offsetDemand } from '../../domain/demand/offset';
 /* doc 53 · O7b：来源单号与占用登记的构造器唯一一份在 `demandWrites.ts`（与 runMrp 共用，重放同口径） */
 import { buildRunDemandWrites, makeIndependentDemandDocs } from './demandWrites';
@@ -46,7 +16,7 @@ import {
 import { workingCalendarFromRecord } from '../../domain/masterdata/workCalendar';
 import { computeShortage, kittingSupplyFor, rollUpShortages } from '../../domain/engine/kitting';
 /* M1 · A-2 / A-3：批量规则归一 + 参数版本解析 + 问题清单构造器（与 runMrp 同一份） */
-import { normalizeLotSizingRule, resolveReplayParameters } from '../../domain/plan/runParameters';
+import { normalizeLotSizingRule } from '../../domain/plan/runParameters';
 import {
   bomVersionMissingIssue,
   cycleIssue,
@@ -56,8 +26,8 @@ import {
   periodLotUnconvergedIssue,
 } from '../../domain/plan/issues';
 /* doc 41 · A-5：锁定判定与措辞唯一一份在 `domain/plan/planLock.ts`，与 runMrp 共用（重放逐值复现的前提） */
-import { applyLock, collectLockedLines, lockCarryNote, lockConflictBasis } from '../../domain/plan/planLock';
-import { selectPriorRun } from '../../domain/plan/priorRun';
+import { applyLock, lockCarryNote, lockConflictBasis } from '../../domain/plan/planLock';
+import type { FrozenRunInput } from '../ports/repositories';
 import type {
   ExplosionPathRecord,
   IssueRecord,
@@ -277,25 +247,17 @@ export async function replayRun(deps: RunMrpDeps, input: ReplayRunInput): Promis
     );
   }
 
-  /**
-   * 参数解析（M1 · A-2 接线）：重放的参数**按原运算的参数版本**取，而不是无条件取当前值。
-   * `findByVersion` 是可选端口方法（内存假件与部分实现可能没有），取不到时
-   * `resolveReplayParameters()` 会回退到当前参数并给出告警 —— 不静默冒充忠实重放。
-   */
-  const currentParams = await deps.paramsRepo.get(input.orgId);
-  const historicalParams =
-    original.parameterVersion === currentParams.parameterVersion
-      ? null
-      : ((await deps.paramsRepo.findByVersion?.(input.orgId, original.parameterVersion)) ?? null);
-  const parameterResolution = resolveReplayParameters({
-    originalParameterVersion: original.parameterVersion,
-    current: currentParams,
-    byVersion: historicalParams,
-  });
-  const params = parameterResolution.params;
-  // PRD 7.7：重放快照日同样按「发起运算的组织」时区当日取（与 runMrp 同一份口径）
-  const orgTimeZone = await resolveOrgTimeZoneFor(deps.orgTimeZone, input.orgId);
-  const snapshotDate = todayInTimeZone(orgTimeZone, deps.clock.now());
+  const header = await deps.snapshotRepo.findByNo(original.snapshotNo);
+  const frozenInput = header?.frozenInput;
+  if (!frozenInput || header?.organizationId !== input.orgId) {
+    throw new DomainError('CONFLICT', '原运算缺少完整输入快照，无法重放。');
+  }
+  const replayInputHash = deps.hasher.sha256Hex(frozenInput);
+  if (replayInputHash !== original.inputHash || replayInputHash !== header.inputHash) {
+    throw new DomainError('CONFLICT', '原运算输入快照校验失败。');
+  }
+  const frozen: FrozenRunInput = JSON.parse(frozenInput);
+  const { params, snapshotDate } = frozen;
   const runId = deps.ids.next('RUN');
   const snapshotNo = deps.ids.next('SNAP');
   const nowIso = deps.clock.now().toISOString();
@@ -353,14 +315,10 @@ export async function replayRun(deps: RunMrpDeps, input: ReplayRunInput): Promis
   try {
     /* ── 阶段一：取快照（库存与供应批次按**原运算快照号**取原输入） ── */
     const evSnapshot = await beginStage('snapshot');
-    const materials = await deps.materialRepo.listByOrg(input.orgId);
-    const materialById = new Map(materials.map((m) => [m.materialId, m]));
-    const orders = await deps.demandRepo.listOrders(input.orgId);
-    const forecasts = await deps.demandRepo.listForecasts(input.orgId);
-    const batches = await deps.demandRepo.listForecastBatches(input.orgId);
-    const versions = await deps.bomRepo.listVersions(input.orgId);
-    const bomLines = await deps.bomRepo.listLines(input.orgId);
-    const inventory = await deps.supplyRepo.listInventory(input.orgId, original.snapshotNo);
+    const { materials, orders, forecasts, batches, versions, bomLines, grossOnly,
+      supplyBatches, calendarRecord, exceptions } = frozen;
+    const materialById = new Map(materials.map(m => [m.materialId, m]));
+    const inventory = new Map(frozen.inventory);
     /** 本轮要冻结的库存行（物料排序，编号确定性：同输入重放得到同一批行内容） */
     const replayFrozenLines = [...inventory.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
@@ -372,23 +330,13 @@ export async function replayRun(deps: RunMrpDeps, input: ReplayRunInput): Promis
         onHand: position.onHand,
         inTransit: position.inTransit,
         allocated: position.allocated,
-        isSample: false,
+        isSample: frozen.inventorySourceIsSample,
       }));
-    const supplyBatches = await deps.supplyRepo.listSupplyBatches(input.orgId, original.snapshotNo);
-    const exceptions = await deps.calendarRepo.listExceptions(params.calendarId);
-    // item 9：与 runMrp 同口径读取日历档案的 defaultWorkingDays（旧数据 / 缺省回落周一至周五）
-    const calendars = await deps.calendarRepo.listCalendars(input.orgId);
-    const calendarRecord = calendars.find((c) => c.calendarId === params.calendarId);
-
-    // 与 runMrp 完全相同的序列化口径：只有这样哈希才可比
-    const replayInputHash = deps.hasher.sha256Hex(
-      JSON.stringify({ materials, orders, forecasts, batches, versions, bomLines, inventory: [...inventory], params }),
-    );
     task.inputHash = replayInputHash;
     task.inputContainsSampleData =
       materials.some((m) => m.isSample) ||
       orders.some((o) => o.isSample) ||
-      forecasts.some((f) => f.isSample);
+      forecasts.some((f) => f.isSample) || frozen.inventorySourceIsSample;
 
     await deps.unitOfWork.transaction(async () => {
       await deps.snapshotRepo.append({
@@ -396,6 +344,7 @@ export async function replayRun(deps: RunMrpDeps, input: ReplayRunInput): Promis
         organizationId: input.orgId,
         snapshotDate,
         inputHash: replayInputHash,
+        frozenInput,
         createdAt: deps.clock.now().toISOString(),
       });
       /**
@@ -413,10 +362,14 @@ export async function replayRun(deps: RunMrpDeps, input: ReplayRunInput): Promis
     const sourceByBatch = new Map(batches.map((b) => [b.batchId, b.source]));
     /** doc 53 · O7b：批次标识 → 批次号（来源单号与占用登记都落到单号，不落到内部标识） */
     const batchNoById = new Map(batches.map((b) => [b.batchId, b.batchNo]));
+    // 逾期未结需求保留，远期需求不参加本轮冲销。
+    const cutoff = addDays(snapshotDate, params.horizonWeeks * 7);
+    const mps = params.planLevel === 'mps';
+    const inScope = (id: string) => !mps || materialById.get(id)?.materialType === 'finished';
     const offsetResult = offsetDemand({
       runId,
-      orders,
-      forecasts,
+      orders: orders.filter(o => o.deliveryDate < cutoff && inScope(o.materialId)),
+      forecasts: forecasts.filter(f => f.weekBucketStart < cutoff && inScope(f.materialId)),
       forecastSourceByBatch: sourceByBatch,
       /**
        * doc 33 · A-4：冲销窗口随运算参数下发（PRD 5.6.1 / 7.1）。
@@ -472,14 +425,7 @@ export async function replayRun(deps: RunMrpDeps, input: ReplayRunInput): Promis
     /** doc 53 · O7b：带单据身份的同一份独立需求（与 `runMrp` 同一个构造器） */
     const independentDemandDocsOf = makeIndependentDemandDocs(offsetResult, batchNoById);
 
-    /**
-     * doc 41 · A-5：与 `runMrp` **同一份**锁定基准与判定（`domain/plan/planLock.ts`）。
-     * 重放的基准同样是「本轮之前最近一次已完成运算」，即原运算本身——
-     * 于是原运算按锁定值落库的行，重放也按同一批锁定值落库，逐值复现不会被锁定语义破坏。
-     */
-    const priorRun = await selectPriorRun(deps.runRepo, input.orgId, task);
-    const priorOrders = priorRun ? await deps.planRepo.listOrders(priorRun.runId) : [];
-    const lockedLines = collectLockedLines(priorOrders);
+    const lockedLines = new Map(frozen.locks);
     const lockQtyOverrides = new Map<string, number>();
     for (const [materialId, line] of lockedLines) lockQtyOverrides.set(materialId, line.suggestedQty);
 
@@ -490,6 +436,8 @@ export async function replayRun(deps: RunMrpDeps, input: ReplayRunInput): Promis
         bomVersions: versions,
         bomLines,
         independentGross: offsetResult.grossByMaterial,
+        mps,
+        substitute: !grossOnly && params.substituteStrategy === 'when-short',
         inventory,
         includeScrap: params.includeScrap,
         // A-2：与 runMrp 同口径 —— 批量规则（运算参数 5.6.1）接进内核；
@@ -556,6 +504,41 @@ export async function replayRun(deps: RunMrpDeps, input: ReplayRunInput): Promis
           })()
         : explodeWithPeriodFeedback({ explode: explodeOnce, analyze: analyzePass });
     const exploded = feedback.exploded;
+    const blocking: IssueRecord[] = [];
+    // 循环引用问题（A-3：构造器唯一一份，消息与改造前逐字一致）
+    const demanded = new Set(exploded.materials.filter(row => row.grossRequirement > 0).map(row => row.materialId));
+    for (const cycle of exploded.cycles) {
+      if (!cycle.some(id => demanded.has(id) && materialById.get(id)?.acquisition !== 'purchase')) continue;
+      blocking.push(cycleIssue({ issueId: deps.ids.next('ISS'), runId, cycle }));
+    }
+
+    /**
+     * BOM 缺版本（B-7 / 10.3）：与 `runMrp` 同口径 —— 「展开阶段遇到缺版本即终止并报出问题，
+     * **不做静默跳过**」，按 5.7.5 出「BOM 缺版本」问题（级别高：直接导致齐套缺口漏报）。
+     */
+    for (const gap of exploded.bomGaps) {
+      const material = materialById.get(gap.materialId);
+      if (!material) continue;
+      const row = exploded.materials.find((item) => item.materialId === gap.materialId);
+      blocking.push(
+        bomVersionMissingIssue({
+          issueId: deps.ids.next('ISS'),
+          runId,
+          materialId: gap.materialId,
+          materialCode: material.code,
+          suggestedQty: row?.suggestedQty ?? 0,
+          snapshotDate,
+          versionNo: gap.versionNo,
+        }),
+      );
+    }
+
+    if (blocking.length) {
+      const message = blocking.map(issue => issue.message).join('；');
+      await deps.planRepo.appendIssues(blocking);
+      await endStage(evExplode, 'failed', 'VALIDATION_FAILED', message);
+      throw new DomainError('VALIDATION_FAILED', message);
+    }
     // doc 40 顺带①：把回灌轮次与收敛结论写进本阶段留痕（`off` 返回 null → 不写，
     // 与改造前的阶段事件逐值一致）；两个用例共用 `periodFeedbackStageDetail` 一份措辞。
     await endStage(
@@ -763,32 +746,6 @@ export async function replayRun(deps: RunMrpDeps, input: ReplayRunInput): Promis
       }
     }
 
-    // 循环引用问题（A-3：构造器唯一一份，消息与改造前逐字一致）
-    for (const cycle of exploded.cycles) {
-      issues.push(cycleIssue({ issueId: deps.ids.next('ISS'), runId, cycle }));
-    }
-
-    /**
-     * BOM 缺版本（B-7 / 10.3）：与 `runMrp` 同口径 —— 「展开阶段遇到缺版本即终止并报出问题，
-     * **不做静默跳过**」，按 5.7.5 出「BOM 缺版本」问题（级别高：直接导致齐套缺口漏报）。
-     */
-    for (const gap of exploded.bomGaps) {
-      const material = materialById.get(gap.materialId);
-      if (!material) continue;
-      const row = exploded.materials.find((item) => item.materialId === gap.materialId);
-      issues.push(
-        bomVersionMissingIssue({
-          issueId: deps.ids.next('ISS'),
-          runId,
-          materialId: gap.materialId,
-          materialCode: material.code,
-          suggestedQty: row?.suggestedQty ?? 0,
-          snapshotDate,
-          versionNo: gap.versionNo,
-        }),
-      );
-    }
-
     await deps.unitOfWork.transaction(async () => {
       await deps.planRepo.appendOrders(planOrders);
       await deps.planRepo.appendSources(planSources);
@@ -920,9 +877,6 @@ export async function replayRun(deps: RunMrpDeps, input: ReplayRunInput): Promis
       faithful: base.identical && !inputHashDrifted,
       warnings: [
         ...buildWarnings({ ...base, inputHashDrifted }),
-        // 参数版本告警（A-2 / PRD 7.4 重放判定第三元素）：
-        // 取不到原参数版本时回退到当前参数，必须显式告警，不得伪装成忠实重放
-        ...(parameterResolution.warning ? [parameterResolution.warning] : []),
       ],
     };
 

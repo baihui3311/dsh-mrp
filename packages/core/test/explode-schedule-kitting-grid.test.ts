@@ -104,6 +104,23 @@ describe('7.2 BOM 逐层展开', () => {
     ['SA-HEAD-DRV', { onHand: 320, inTransit: 500, allocated: 100 }],
   ]);
 
+  it('A-01 各深度的父贡献汇合后再展开，与独立需求顺序无关', () => {
+    const edges = [['A','X'], ['B','C'], ['C','D'], ['D','X'], ['X','Y']] as const;
+    for (const roots of [['A','B'], ['B','A']]) {
+      const result = explodeBom({
+        snapshotDate: SNAPSHOT,
+        materials: new Map(Array.from('ABCDXY', id => [id, material(id, id === 'Y' ? 'purchase' : 'self-made')])),
+        bomVersions: edges.map(([id]) => ({ ...versions[0]!, versionId: id, parentMaterialId: id })),
+        bomLines: edges.map(([id, child]) => ({ ...lines[0]!, lineId: id, versionId: id, childMaterialId: child })),
+        independentGross: new Map(roots.map(id => [id, 1])),
+        inventory: new Map(),
+        includeScrap: false,
+      });
+      expect(result.materials.find(row => row.materialId === 'X')?.grossRequirement).toBe(2);
+      expect(result.materials.find(row => row.materialId === 'Y')?.grossRequirement).toBe(2);
+    }
+  });
+
   it('算例一：子件毛需求 10,800 块；孙件毛需求 32,160 件', () => {
     const result = explodeBom({
       snapshotDate: SNAPSHOT,

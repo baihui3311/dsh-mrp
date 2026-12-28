@@ -7,7 +7,7 @@
  *   （docs/92 · 第 4 项，用户裁决）。本文件不再提供物理删除通道 ——
  *   全仓唯一的 `DELETE FROM` 只剩 `archive()` 里那一处，且被 `withArchivePermit` 闸住。
  */
-import { appendFileSync, mkdirSync } from 'node:fs';
+import { appendFileSync, mkdirSync, writeFileSync, renameSync, rmSync, existsSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { SqliteConnection, SqlParam } from '../connection';
 /*
@@ -192,9 +192,7 @@ export class BaseRepository {
    * 两种形状（doc 81 · O9 必须修 #4）：
    * - `defer = false`（旧形状）：先落盘再删 —— 单次调用内「先归档后删除」。
    * - `defer = true`（幽灵块治理）：**数据先在内存留存**，在归档许可下删除后**不写盘**，
-   *   把 NDJSON 段随返回值交回调用方，由调用方在**所在事务提交之后**经
-   *   {@link appendArchiveFile} 落盘 —— 提交失败 ⇒ 无文件也无删除（账实一致）；
-   *   提交成功后写盘失败 ⇒ 数据已删不可逆，由调用方补登记问题行与人工恢复指引。
+   *   把 NDJSON 段交回调用方，在删除事务提交前发布。
    */
   protected archive(
     table: string,
@@ -225,16 +223,19 @@ export class BaseRepository {
     return { archived: rows.length, deleted };
   }
 
-  /**
-   * 归档文件落盘（doc 81 · O9 必须修 #4）：只在**所在事务提交之后**被调用（见 snapshotRetention.ts）。
-   * 失败重试一次；两次都失败由调用方补登记（数据此刻已删、不可逆，必须如实报而非静默丢归档）。
-   */
+  // 每个快照一个文件。提交失败后的重试复用相同归档，禁止覆盖不同内容。
   protected flushArchiveFile(archiveFile: string, content: string): void {
     mkdirSync(dirname(archiveFile), { recursive: true });
+    if (existsSync(archiveFile)) {
+      if (readFileSync(archiveFile, 'utf8') === content) return;
+      throw new Error('已有归档内容不一致');
+    }
+    const tmp = archiveFile + '.' + process.pid + '.tmp';
     try {
-      appendFileSync(archiveFile, content, 'utf8');
-    } catch {
-      appendFileSync(archiveFile, content, 'utf8');
+      writeFileSync(tmp, content, { flush: true });
+      renameSync(tmp, archiveFile);
+    } finally {
+      rmSync(tmp, { force: true });
     }
   }
 }

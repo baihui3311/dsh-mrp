@@ -150,17 +150,23 @@ describe('A-5 · 迁移 0024 与锁定落库口', () => {
   });
 
   it('机检：runMrp 与 replayRun 两处都写 locked（原运算与重放同一保护口径）', () => {
+    // 共用保护管线（判定 / 承接问题行 / 落库标记三件套，两侧必须一份）
     for (const file of [
       'packages/core/src/application/usecases/runMrp.ts',
       'packages/core/src/application/usecases/replayRun.ts',
     ]) {
       const src = readFileSync(join(REPO, file), 'utf8');
       expect(src, file).toContain('applyLock(');
-      expect(src, file).toContain('collectLockedLines(');
       expect(src, file).toContain('lockedConflictIssue(');
       expect(src, file).toContain('locked: true');
-      expect(src, file).toContain('selectPriorRun(');
     }
+    // 锁定基准的获取路径各归其位（批26 · doc 118）：runMrp 现采上一轮活行；
+    // 重放读冻结输入里的锁定值（重放冻结「当时生效的锁定」，不再现采——否则重放不复现原轮）
+    const runSrc = readFileSync(join(REPO, 'packages/core/src/application/usecases/runMrp.ts'), 'utf8');
+    expect(runSrc).toContain('collectLockedLines(');
+    expect(runSrc).toContain('selectPriorRun(');
+    const replaySrc = readFileSync(join(REPO, 'packages/core/src/application/usecases/replayRun.ts'), 'utf8');
+    expect(replaySrc).toContain('new Map(frozen.locks)');
   });
 
   it('机检：mssql 侧走同一函数渲染（不在部署脚本里手写第二份 DDL）', () => {

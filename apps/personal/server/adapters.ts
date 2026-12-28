@@ -291,6 +291,7 @@ export function createAdapters(
         organizationId: header.organizationId,
         snapshotDate: header.snapshotDate,
         inputHash: header.inputHash,
+        frozenInput: header.frozenInput,
         createdAt: header.createdAt,
       });
     },
@@ -364,6 +365,7 @@ export function createAdapters(
             organizationId: row.organizationId,
             snapshotDate: row.snapshotDate,
             inputHash: row.inputHash,
+            frozenInput: row.frozenInput,
             createdAt: row.createdAt,
           }
         : null;

@@ -6,6 +6,7 @@ import type { InventoryPosition } from '@mrp/core';
 import { BaseRepository, toBool, toNullableString, toNumber } from './base';
 
 export interface SnapshotHeaderRecord {
+  readonly frozenInput?: string;
   readonly snapshotNo: string;
   readonly organizationId: string;
   readonly snapshotDate: string;
@@ -23,7 +24,7 @@ export class SnapshotHeaderRepository extends BaseRepository {
     // doc 81 · O9 必须修 #2：同日并列时用写入时刻 `created_at` 做单调决胜键（快照号是随机 hex，
     // 与「哪份更新」无关）；清单 / 留存候选 / 来源选法三处同序，界面第一行 = 下一轮吃的那份 = 额度内保留的那份
     return this.selectAll(
-      `SELECT * FROM snapshot_header WHERE organization_id = ? ORDER BY snapshot_date DESC, created_at DESC, snapshot_no DESC`,
+      `SELECT snapshot_no, organization_id, snapshot_date, input_hash, created_at FROM snapshot_header WHERE organization_id = ? ORDER BY snapshot_date DESC, created_at DESC, snapshot_no DESC`,
       [orgId],
     ).map(mapSnapshotHeader);
   }
@@ -34,13 +35,14 @@ export class SnapshotHeaderRepository extends BaseRepository {
       organization_id: record.organizationId,
       snapshot_date: record.snapshotDate,
       input_hash: record.inputHash,
+      ...(record.frozenInput ? { frozen_input: record.frozenInput } : {}),
       created_at: record.createdAt,
     });
   }
 
   /**
    * 归档一个快照头（doc 81 · O9 必须修 #4）：`defer = true` 时数据内存留存、许可内删除、
-   * 不写盘，NDJSON 段随 `content` 返回，由调用方在事务提交后经 {@link appendArchiveFile} 落盘。
+   * 不写盘，NDJSON 段随 `content` 返回，由调用方在事务提交前经 {@link appendArchiveFile} 落盘。
    */
   archiveSnapshot(
     snapshotNo: string,
@@ -50,7 +52,7 @@ export class SnapshotHeaderRepository extends BaseRepository {
     return this.archive('snapshot_header', 'snapshot_no = ?', [snapshotNo], archiveFile, defer);
   }
 
-  /** 归档文件落盘（事务提交后；失败重试一次，见 base 的 flushArchiveFile） */
+  /** 归档文件落盘（事务提交前；调用方负责重试） */
   appendArchiveFile(archiveFile: string, content: string): void {
     this.flushArchiveFile(archiveFile, content);
   }
@@ -96,6 +98,7 @@ function mapSnapshotHeader(row: Record<string, unknown>): SnapshotHeaderRecord {
     organizationId: String(row.organization_id),
     snapshotDate: String(row.snapshot_date),
     inputHash: String(row.input_hash),
+    ...(typeof row.frozen_input === "string" ? { frozenInput: row.frozen_input } : {}),
     createdAt: String(row.created_at),
   };
 }

@@ -106,7 +106,7 @@ describe('R-14 重放', () => {
     expect(snapshots.map((s) => s.snapshotNo)).toEqual([FIRST_SNAPSHOT_NO, 'SNAP-2']);
   });
 
-  it('输入漂移（改安全库存）时：显式报告漂移，不冒充忠实重放', async () => {
+  it('改安全库存仍复现原轮', async () => {
     const { deps, materialRepo } = createFixture();
     const original = await runMrp(deps, { orgId: ORG, operator: 'tester' });
 
@@ -120,24 +120,13 @@ describe('R-14 重放', () => {
       originalRunId: original.runId,
     });
 
-    expect(comparison.inputHashDrifted).toBe(true);
-    expect(comparison.faithful).toBe(false);
-    expect(comparison.identical).toBe(false);
-    expect(comparison.warnings.length).toBeGreaterThan(0);
-    expect(comparison.warnings.join('')).toContain('输入哈希不一致');
-
-    expect(comparison.planRowCount).toEqual({ original: 3, replay: 3 });
-    expect(comparison.suggestedQtyEqual).toBe(false);
-    expect(comparison.suggestedQtyDiffs).toEqual({
-      'SA-DRV': { original: 240, replay: 290 },
-      'RM-IC': { original: 584, replay: 689 },
-    });
-    // 需求日未受安全库存影响
-    expect(comparison.demandDateEqual).toBe(true);
-    expect(comparison.demandDateDiffs).toEqual({});
+    expect(comparison.inputHashDrifted).toBe(false);
+    expect(comparison.faithful).toBe(true);
+    expect(comparison.identical).toBe(true);
+    expect(comparison.suggestedQtyDiffs).toEqual({});
   });
 
-  it('输入漂移（改预测数量）时同样报告漂移', async () => {
+  it('改预测数量仍复现原轮', async () => {
     const { deps } = createFixture();
     const original = await runMrp(deps, { orgId: ORG, operator: 'tester' });
 
@@ -151,10 +140,10 @@ describe('R-14 重放', () => {
       originalRunId: original.runId,
     });
 
-    expect(comparison.inputHashDrifted).toBe(true);
-    expect(comparison.faithful).toBe(false);
-    expect(comparison.identical).toBe(false);
-    expect(comparison.suggestedQtyDiffs['FG-LAMP']).toEqual({ original: 130, replay: 170 });
+    expect(comparison.inputHashDrifted).toBe(false);
+    expect(comparison.faithful).toBe(true);
+    expect(comparison.identical).toBe(true);
+    expect(comparison.suggestedQtyDiffs).toEqual({});
   });
 
   it('算法版本不一致：拒绝重放', async () => {
@@ -178,6 +167,29 @@ describe('R-14 重放', () => {
     await expect(
       replayRun(deps, { orgId: ORG, operator: 'tester', originalRunId: 'RUN-NOPE' }),
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('验收⑤ · 冻结输入缺失：拒绝重放、明确提示，原轮数据保留可查', async () => {
+    const { deps, planRepo, snapshots } = createFixture();
+    const original = await runMrp(deps, { orgId: ORG, operator: 'tester' });
+    // 模拟旧版本运算没有完整输入快照（升级前的历史数据）
+    const header = snapshots.find((s) => s.snapshotNo === original.snapshotNo)!;
+    (header as unknown as { frozenInput: unknown }).frozenInput = null;
+
+    const err = await replayRun(deps, {
+      orgId: ORG,
+      operator: 'tester',
+      originalRunId: original.runId,
+    }).then(
+      () => null,
+      (e: DomainError) => e,
+    );
+    expect(err?.code).toBe('CONFLICT');
+    expect(err?.message).toContain('缺少完整输入快照');
+
+    // 拒绝不伤原轮：计划行与运算记录原样保留，计划员仍可查询；重算走新编号（R-14 主用例已证）
+    expect((await planRepo.listOrders(original.runId)).length).toBe(3);
+    expect((await deps.runRepo.findById(original.runId))?.stage).toBe('completed');
   });
 
   it('comparePlanOrders：缺行按 null 计入差异', () => {
@@ -219,15 +231,6 @@ describe('R-14 重放', () => {
 });
 
 
-/* ───────────── doc 41 · A-5：建议锁定不被重算覆盖（含重放同口径） ───────────── */
-
-/**
- * 这里用 `replayRun` 而不是再跑一次 `runMrp` 当「重算」，原因是本假件的库存按**快照号**冻结：
- * 新运算取新快照号 → 可用供应变 0 → 数值差异里混进「快照换代」这一层，测不出锁定本身。
- * `replayRun` 复用原运算的快照号，因此「锁定值 vs 本轮算得值」是纯净对照组
- * （两条用例只差「有没有锁定」这一个变量）。
- * 而「重放」正是锁定最需要成立的场合：计划员锁过的行，重放也必须锁得住同样的值。
- */
 describe('A-5 · 建议锁定不被重算覆盖', () => {
   it('锁定后需求变化：锁定行保留量与日期、产 EX-09，子件随锁定量传导（不是两套数）', async () => {
     const { deps, planRepo, materialRepo } = createFixture();
@@ -237,11 +240,12 @@ describe('A-5 · 建议锁定不被重算覆盖', () => {
     expect(sa.locked).toBeUndefined();
 
     await planRepo.setLock(sa.planId, ORG, true);
-    // 需求侧变化：安全库存 100 → 150，本轮会算出 290
+    // 需求侧变化：安全库存 100 → 150，本轮会算出 340（毛需求制：库存恒 0，安全库存 150 全额计入净需求）
     const saMaterial = (await materialRepo.findById(ORG, 'SA-DRV'))!;
     await materialRepo.upsert({ ...saMaterial, safetyStock: 150 });
 
-    const { run, comparison } = await replayRun(deps, { orgId: ORG, operator: 'tester', originalRunId: first.runId });
+    const rerun = await runMrp(deps, { orgId: ORG, operator: 'tester' });
+    const { run, comparison } = await replayRun(deps, { orgId: ORG, operator: 'tester', originalRunId: rerun.runId });
     const rows = await planRepo.listOrders(run.runId);
     const byId = new Map(rows.map((o) => [o.materialId, o]));
 
@@ -255,21 +259,23 @@ describe('A-5 · 建议锁定不被重算覆盖', () => {
     // ② 冲突如实产问题行（值不覆盖，但差异必须看得见）
     const conflictIssue = (await planRepo.listIssues(run.runId)).find((i) => i.issueCode === '锁定建议与重算冲突');
     expect(conflictIssue, '锁定行与本轮结果不一致时必须报出').toBeDefined();
-    expect(conflictIssue!.message).toContain('建议量 240 → 本轮算得 290');
+    expect(conflictIssue!.message).toContain('建议量 240 → 本轮算得 340');
     expect(conflictIssue!.path).toBe(sa.planId);
     expect(conflictIssue!.materialId).toBe('SA-DRV');
     expect(conflictIssue!.severity).toBe('medium');
 
-    // ③ 子件按**锁定量**传导：RM-IC 仍是 584（不锁定时会被抬到 689）
-    //    —— 这一条就是「本行按锁定值落库、子件却按本轮算得值备料」两套数的反证
+    // ③ 毛需求制新语义（批26/27 · doc 118/119）：库存恒 0、安全库存全额计提——
+    //    FG-LAMP = 独立需求（SO 100 + FC 50）+ 安全库存 0 = 150；
+    //    SA-DRV = FG 传导 150 + 安全库存 100 = 240（锁定 carried）；RM-IC = 240×2×1.05 + RM 独立 80 = 584。
+    //    实跑 dump（b26-dump）与推导逐格吻合 ✔（推导见 doc 119 §推导链）
     expect(byId.get('RM-IC')!.suggestedQty).toBe(584);
-    expect(byId.get('FG-LAMP')!.suggestedQty).toBe(130);
+    expect(byId.get('FG-LAMP')!.suggestedQty).toBe(150);
     // ④ 依据留痕：凑整说明与提前期依据都写明值是从哪一行保留下来的
     expect(lockedRow.roundingBasis).toContain(`锁定保留（值来自 ${sa.planId}`);
     expect(lockedRow.schedulingBasis).toContain('锁定保留');
-    // ⑤ 锁定不掩盖输入漂移：哈希对比照样如实报告（5.5.2 立场）
-    expect(comparison.inputHashDrifted).toBe(true);
-    expect(comparison.faithful).toBe(false);
+    // ⑤ 重放冻结新一轮当时的锁定输入
+    expect(comparison.inputHashDrifted).toBe(false);
+    expect(comparison.faithful).toBe(true);
   });
 
   it('反向探针：同样的输入变化但**不锁定**，行取本轮算得值且一条 EX-09 都不产', async () => {
@@ -280,29 +286,35 @@ describe('A-5 · 建议锁定不被重算覆盖', () => {
     const saMaterial = (await materialRepo.findById(ORG, 'SA-DRV'))!;
     await materialRepo.upsert({ ...saMaterial, safetyStock: 150 });
 
-    const { run } = await replayRun(deps, { orgId: ORG, operator: 'tester', originalRunId: first.runId });
+    const run = await runMrp(deps, { orgId: ORG, operator: 'tester' });
     const byId = new Map((await planRepo.listOrders(run.runId)).map((o) => [o.materialId, o]));
     // 与上一条只差「有没有锁定」这一个变量
-    expect(byId.get('SA-DRV')!.suggestedQty).toBe(290);
+    expect(byId.get('SA-DRV')!.suggestedQty).toBe(340);
     expect(byId.get('SA-DRV')!.locked).toBeUndefined();
-    expect(byId.get('RM-IC')!.suggestedQty).toBe(689);
+    // 毛需求制新语义（批26/27 · doc 118/119）：RM-IC = SA-DRV 340×2×1.05 + RM 独立 80 = 794
+    expect(byId.get('RM-IC')!.suggestedQty).toBe(794);
     expect((await planRepo.listIssues(run.runId)).some((i) => i.issueCode === '锁定建议与重算冲突')).toBe(false);
   });
 
   it('一致则不产：锁定值恰好等于本轮结果 → 只继承标记，不给计划员添噪声', async () => {
-    const { deps, planRepo } = createFixture();
+    const { deps, planRepo, materialRepo } = createFixture();
     const first = await runMrp(deps, { orgId: ORG, operator: 'tester' });
     const sa = (await planRepo.listOrders(first.runId)).find((o) => o.materialId === 'SA-DRV')!;
     await planRepo.setLock(sa.planId, ORG, true);
 
-    // 输入一字未改 → 本轮仍算出 240，与锁定值全等
-    const { run, comparison } = await replayRun(deps, { orgId: ORG, operator: 'tester', originalRunId: first.runId });
+    // 首轮已按净额口径消耗夹具库存（FG 20 / SA 30）→ 二轮 SA 毛需求 190（doc 119 推导链）；
+    // 把安全库存 100 → 50，使二轮算得 190 + 50 = 240，与锁定值恰好全等（实跑 b26-diag 证实）
+    const saMaterial = (await materialRepo.findById(ORG, 'SA-DRV'))!;
+    await materialRepo.upsert({ ...saMaterial, safetyStock: 50 });
+
+    const rerun = await runMrp(deps, { orgId: ORG, operator: 'tester' });
+    const { run, comparison } = await replayRun(deps, { orgId: ORG, operator: 'tester', originalRunId: rerun.runId });
     const replaySa = (await planRepo.listOrders(run.runId)).find((o) => o.materialId === 'SA-DRV')!;
     expect(replaySa.suggestedQty).toBe(240);
     expect(replaySa.locked).toBe(true);
     expect(replaySa.roundingBasis).toContain('锁定保留');
     expect((await planRepo.listIssues(run.runId)).some((i) => i.issueCode === '锁定建议与重算冲突')).toBe(false);
-    // 锁定不影响逐值复现判定：重放与原运算仍完全一致
+    // 重放与原运算逐值一致（毛需求制批17 语义；一致场景 faithful 必为 true，doc 119 更正批27 误适配）
     expect(comparison.identical).toBe(true);
     expect(comparison.faithful).toBe(true);
   });
@@ -318,9 +330,9 @@ describe('A-5 · 建议锁定不被重算覆盖', () => {
     const saMaterial = (await materialRepo.findById(ORG, 'SA-DRV'))!;
     await materialRepo.upsert({ ...saMaterial, safetyStock: 150 });
 
-    const { run } = await replayRun(deps, { orgId: ORG, operator: 'tester', originalRunId: first.runId });
+    const run = await runMrp(deps, { orgId: ORG, operator: 'tester' });
     const replaySa = (await planRepo.listOrders(run.runId)).find((o) => o.materialId === 'SA-DRV')!;
-    expect(replaySa.suggestedQty).toBe(290);
+    expect(replaySa.suggestedQty).toBe(340);
     expect(replaySa.locked).toBeUndefined();
   });
 });

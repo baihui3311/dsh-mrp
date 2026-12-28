@@ -6,7 +6,7 @@
  * 事务边界：运算按阶段提交。
  */
 import { DomainError } from '../../domain/errors/codes';
-import { resolveOrgTimeZoneFor, todayInTimeZone, type OrgTimeZoneSource } from '../../shared/date';
+import { addDays, resolveOrgTimeZoneFor, todayInTimeZone, type OrgTimeZoneSource } from '../../shared/date';
 import { offsetDemand } from '../../domain/demand/offset';
 /* doc 53 · O7b：占用登记的规则本体只有一份（与 A-8 视图回退摊分共用同一模块） */
 import { buildRunDemandWrites, makeIndependentDemandDocs } from './demandWrites';
@@ -68,7 +68,7 @@ import type {
 } from '../ports/repositories';
 
 /** 运算内核版本：算法变更时升版，用于判断能否重放 */
-export const ALGORITHM_VERSION = '2026.12.1';
+export const ALGORITHM_VERSION = '2026.12.2';
 
 export interface Hasher {
   /** 输入变化即哈希变化 */
@@ -275,10 +275,15 @@ export async function runMrp(deps: RunMrpDeps, input: RunMrpInput): Promise<RunT
     const calendars = await deps.calendarRepo.listCalendars(input.orgId);
     const calendarRecord = calendars.find((c) => c.calendarId === params.calendarId);
 
-    // 输入哈希：输入变化即哈希变化
-    const inputHash = deps.hasher.sha256Hex(
-      JSON.stringify({ materials, orders, forecasts, batches, versions, bomLines, inventory: [...inventory], params }),
-    );
+    const priorRun = await selectPriorRun(deps.runRepo, input.orgId, task);
+    const priorOrders = priorRun ? await deps.planRepo.listOrders(priorRun.runId) : [];
+    const lockedLines = collectLockedLines(priorOrders);
+    const frozenInput = JSON.stringify({
+      snapshotDate, materials, orders, forecasts, batches, versions, bomLines,
+      inventory: [...inventory], inventorySourceIsSample, supplyBatches, grossOnly,
+      params, calendarRecord, exceptions, locks: [...lockedLines],
+    } satisfies import('../ports/repositories').FrozenRunInput);
+    const inputHash = deps.hasher.sha256Hex(frozenInput);
     task.inputHash = inputHash;
     // 输入含示例数据 → 结果整体视为示例结果
     task.inputContainsSampleData =
@@ -321,6 +326,7 @@ export async function runMrp(deps: RunMrpDeps, input: RunMrpInput): Promise<RunT
         organizationId: input.orgId,
         snapshotDate,
         inputHash,
+        frozenInput,
         createdAt: deps.clock.now().toISOString(),
       });
       await deps.snapshotRepo.appendInventoryLines(frozenInventoryLines);
@@ -343,10 +349,14 @@ export async function runMrp(deps: RunMrpDeps, input: RunMrpInput): Promise<RunT
     const sourceByBatch = new Map(batches.map((b) => [b.batchId, b.source]));
     /** 预测批次标识 → 批次号（doc 53 · O7b：来源单号与占用登记都要落到**单号**而不是内部标识） */
     const batchNoById = new Map(batches.map((b) => [b.batchId, b.batchNo]));
+    // 逾期未结需求保留，远期需求不参加本轮冲销。
+    const cutoff = addDays(snapshotDate, params.horizonWeeks * 7);
+    const mps = params.planLevel === 'mps';
+    const inScope = (id: string) => !mps || materialById.get(id)?.materialType === 'finished';
     const offsetResult = offsetDemand({
       runId,
-      orders,
-      forecasts,
+      orders: orders.filter(o => o.deliveryDate < cutoff && inScope(o.materialId)),
+      forecasts: forecasts.filter(f => f.weekBucketStart < cutoff && inScope(f.materialId)),
       forecastSourceByBatch: sourceByBatch,
       /**
        * doc 33 · A-4：冲销窗口随运算参数下发（PRD 5.6.1 / 7.1）。
@@ -413,9 +423,6 @@ export async function runMrp(deps: RunMrpDeps, input: RunMrpInput): Promise<RunT
      * 锁定量同时喂给展开层（`lockQtyOverrides`），否则会出现
      * 「本行按锁定值落库、子件却按本轮计算量备料」的两套数（doc 39 刚修掉的那类分叉）。
      */
-    const priorRun = await selectPriorRun(deps.runRepo, input.orgId, task);
-    const priorOrders = priorRun ? await deps.planRepo.listOrders(priorRun.runId) : [];
-    const lockedLines = collectLockedLines(priorOrders);
     const lockQtyOverrides = new Map<string, number>();
     for (const [materialId, line] of lockedLines) lockQtyOverrides.set(materialId, line.suggestedQty);
 
@@ -427,6 +434,8 @@ export async function runMrp(deps: RunMrpDeps, input: RunMrpInput): Promise<RunT
         bomVersions: versions,
         bomLines,
         independentGross: offsetResult.grossByMaterial,
+        mps,
+        substitute: !grossOnly && params.substituteStrategy === 'when-short',
         inventory,
         includeScrap: params.includeScrap,
         // A-2：批量规则（运算参数 5.6.1）接进内核；展示串归一到 'all-configured'，
@@ -499,6 +508,42 @@ export async function runMrp(deps: RunMrpDeps, input: RunMrpInput): Promise<RunT
           })()
         : explodeWithPeriodFeedback({ explode: explodeOnce, analyze: analyzePass });
     const exploded = feedback.exploded;
+    const blocking: IssueRecord[] = [];
+    // 循环引用问题（A-3：构造器唯一一份，消息与改造前逐字一致）
+    const demanded = new Set(exploded.materials.filter(row => row.grossRequirement > 0).map(row => row.materialId));
+    for (const cycle of exploded.cycles) {
+      if (!cycle.some(id => demanded.has(id) && materialById.get(id)?.acquisition !== 'purchase')) continue;
+      blocking.push(cycleIssue({ issueId: deps.ids.next('ISS'), runId, cycle }));
+    }
+
+    /**
+     * BOM 缺版本（B-7 / 10.3）：「展开阶段遇到缺版本即终止并报出问题，**不做静默跳过**」。
+     * 改造前缺版本的物料被内核 `continue` 掉，缺口随之漏报且无任何提示；
+     * 现在按 5.7.5 出「BOM 缺版本」问题（级别高：直接导致齐套缺口漏报）。
+     */
+    for (const gap of exploded.bomGaps) {
+      const material = materialById.get(gap.materialId);
+      if (!material) continue;
+      const row = exploded.materials.find((item) => item.materialId === gap.materialId);
+      blocking.push(
+        bomVersionMissingIssue({
+          issueId: deps.ids.next('ISS'),
+          runId,
+          materialId: gap.materialId,
+          materialCode: material.code,
+          suggestedQty: row?.suggestedQty ?? 0,
+          snapshotDate,
+          versionNo: gap.versionNo,
+        }),
+      );
+    }
+
+    if (blocking.length) {
+      const message = blocking.map(issue => issue.message).join('；');
+      await deps.planRepo.appendIssues(blocking);
+      await endStage(evExplode, 'failed', 'VALIDATION_FAILED', message);
+      throw new DomainError('VALIDATION_FAILED', message);
+    }
     // doc 40 顺带①：把回灌轮次与收敛结论写进本阶段留痕（`off` 返回 null → 不写，
     // 与改造前的阶段事件逐值一致）；两个用例共用 `periodFeedbackStageDetail` 一份措辞。
     await endStage(
@@ -713,33 +758,6 @@ export async function runMrp(deps: RunMrpDeps, input: RunMrpInput): Promise<RunT
       }
     }
 
-    // 循环引用问题（A-3：构造器唯一一份，消息与改造前逐字一致）
-    for (const cycle of exploded.cycles) {
-      issues.push(cycleIssue({ issueId: deps.ids.next('ISS'), runId, cycle }));
-    }
-
-    /**
-     * BOM 缺版本（B-7 / 10.3）：「展开阶段遇到缺版本即终止并报出问题，**不做静默跳过**」。
-     * 改造前缺版本的物料被内核 `continue` 掉，缺口随之漏报且无任何提示；
-     * 现在按 5.7.5 出「BOM 缺版本」问题（级别高：直接导致齐套缺口漏报）。
-     */
-    for (const gap of exploded.bomGaps) {
-      const material = materialById.get(gap.materialId);
-      if (!material) continue;
-      const row = exploded.materials.find((item) => item.materialId === gap.materialId);
-      issues.push(
-        bomVersionMissingIssue({
-          issueId: deps.ids.next('ISS'),
-          runId,
-          materialId: gap.materialId,
-          materialCode: material.code,
-          suggestedQty: row?.suggestedQty ?? 0,
-          snapshotDate,
-          versionNo: gap.versionNo,
-        }),
-      );
-    }
-
     await deps.unitOfWork.transaction(async () => {
       await deps.planRepo.appendOrders(planOrders);
       await deps.planRepo.appendSources(planSources);
@@ -860,16 +878,6 @@ export async function runMrp(deps: RunMrpDeps, input: RunMrpInput): Promise<RunT
           archiveFileFor: deps.snapshotArchiveFileFor,
         },
       );
-      // doc 81 · O9 必须修 #4：提交后写盘失败 = 数据已删不可逆，逐份如实补登记 + 人工恢复指引
-      // （archiveFile 是装配层配置的归档位置，属于恢复指引本身，不属于脱敏禁止的异常原文）
-      const writeFailureNote =
-        retentionOutcome.writeFailures.length > 0
-          ? `｜⚠️ 归档文件写入失败 ${String(retentionOutcome.writeFailures.length)} 份（已重试）：` +
-            `已删数据不可逆，请人工检查以下归档位置并补录：` +
-            retentionOutcome.writeFailures
-              .map((f) => `${f.snapshotNo} → ${f.archiveFile}`)
-              .join('；')
-          : '';
       await deps.auditRepo.append({
         auditId: deps.ids.next('AUD'),
         orgId: input.orgId,
@@ -879,8 +887,7 @@ export async function runMrp(deps: RunMrpDeps, input: RunMrpInput): Promise<RunT
         beforeValue: `${String(retentionOutcome.candidateCount)} 份候选｜额度 ${String(retentionOutcome.retention ?? '未配置')}`,
         afterValue:
           `${retentionOutcome.reason}｜清理 ${String(retentionOutcome.archived.length)} 份` +
-          `｜额度外因引用保留 ${String(retentionOutcome.keptBeyondQuota)} 份` +
-          writeFailureNote,
+          `｜额度外因引用保留 ${String(retentionOutcome.keptBeyondQuota)} 份`,
         occurredAt: deps.clock.now().toISOString(),
       });
     } catch (retentionError) {

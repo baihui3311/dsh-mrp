@@ -206,7 +206,7 @@ describe('doc 60 · 快照留存裁剪', () => {
     expect(String(okAudit!.afterValue)).not.toContain('失败');
   });
 
-  it('⑪（doc 81 · O9 必须修 #4）defer 模式：提交后落盘成功 = 删除与文件同现、账本无幽灵块', async () => {
+  it('⑪（doc 81 · O9 必须修 #4）defer 模式：提交前落盘成功 = 删除与文件同现、账本无幽灵块', async () => {
     const fx = createFixture();
     const captureDeps = {
       snapshotRepo: fx.deps.snapshotRepo,
@@ -238,7 +238,7 @@ describe('doc 60 · 快照留存裁剪', () => {
     }
   });
 
-  it('⑫（doc 81 · O9 必须修 #4）写盘失败（重试后仍失败）：DB 已删 + writeFailures 补登记 + 无幽灵块；runMrp 审计带恢复指引且仍 completed', async () => {
+  it('⑫ B-16 归档写失败回滚删除，保留原快照且不影响运算完成', async () => {
     const fx = createFixture();
     fx.snapshots.push(
       { snapshotNo: 'SNAP-GHOST-1', organizationId: ORG, snapshotDate: '2026-01-01', inputHash: 'h1', createdAt: '2026-01-01T00:00:00.000Z' },
@@ -247,6 +247,17 @@ describe('doc 60 · 快照留存裁剪', () => {
     // runMrp 一轮（retention=1 + 归档写盘恒败）：运算 completed、审计带「写入失败」与恢复指引
     const deps = {
       ...fx.deps,
+      unitOfWork: {
+        ...fx.deps.unitOfWork,
+        async transaction<T>(fn: () => Promise<T>) {
+          const before = fx.snapshots.slice();
+          try { return await fn(); }
+          catch (error) {
+            fx.snapshots.splice(0, fx.snapshots.length, ...before);
+            throw error;
+          }
+        },
+      },
       snapshotRetentionOf: async () => 1,
       snapshotArchiveFileFor: () => '/tmp/o9-ghost/archive.ndjson',
     };
@@ -255,18 +266,10 @@ describe('doc 60 · 快照留存裁剪', () => {
     const task = await runMrp(deps, { orgId: ORG, operator: 't' });
     expect(task.stage).toBe('completed');
     expect(task.errorMessage ?? null).toBeNull();
-    // DB 已删不可逆（首轮写盘失败那份 + 其余被清份都不在库里）
-    expect(fx.snapshots.some((s) => s.snapshotNo === 'SNAP-GHOST-1')).toBe(false);
-    // 无幽灵块：失败那次的归档内容不得留在账本里（defer 模式下写失败 = 无文件）
-    const content = fx.archiveFiles.get('/tmp/o9-ghost/archive.ndjson') ?? '';
-    expect(content).not.toContain('SNAP-GHOST-1');
-    // 审计补登记：含「写入失败」「不可逆」「检查」恢复指引；且无 FS 异常原文
-    const audit = [...fx.audits].reverse().find((a) => a.objectType === 'snapshot-retention');
-    expect(audit).toBeDefined();
-    const after = String(audit!.afterValue);
-    expect(after).toContain('写入失败');
-    expect(after).toContain('不可逆');
-    expect(after).toContain('/tmp/o9-ghost/archive.ndjson');
+    expect(fx.snapshots.map(s => s.snapshotNo)).toContain('SNAP-GHOST-1');
+    expect(fx.archiveFiles.size).toBe(0);
+    const audit = fx.audits.find(a => a.objectType === 'snapshot-retention');
+    expect(audit?.afterValue).toContain('历史快照未清理');
     expect(JSON.stringify(fx.audits)).not.toContain('simulated archive write failure');
   });
 
@@ -278,21 +281,22 @@ describe('doc 60 · 快照留存裁剪', () => {
     expect(supply).toContain("`SELECT * FROM inventory_snapshot_line WHERE snapshot_no = ? ORDER BY material_id`");
     expect(supply).toContain('WHERE organization_id = ? AND snapshot_no = ? ORDER BY material_id');
     const runMrpSrc = readFileSync(resolve(import.meta.dirname, '../src/application/usecases/runMrp.ts'), 'utf8');
-    expect(runMrpSrc).toContain('JSON.stringify({ materials, orders, forecasts, batches, versions, bomLines, inventory: [...inventory], params })');
+    expect(runMrpSrc).toContain('inventory: [...inventory], inventorySourceIsSample, supplyBatches, grossOnly');
   });
 
-  it('⑬ 反向探针（doc 81 · O9 必须修 #4）：defer/flush 两段式被拆回「先写后删」时结构机检必红', () => {
+  it('⑬ 反向探针（doc 81 · O9 必须修 #4）：归档写入处于提交边界以内', () => {
     const base = readFileSync(resolve(import.meta.dirname, '../../data/src/repositories/base.ts'), 'utf8');
     // defer 分支必须先删后把 content 交回（appendFileSync 不允许出现在 defer 分支内）
     const deferSeg = base.slice(base.indexOf('if (defer) {'), base.indexOf('mkdirSync(dirname(archiveFile)'));
     expect(deferSeg).not.toContain('appendFileSync');
     expect(base).toContain('protected flushArchiveFile');
-    // prune 侧：writeArchiveFile 调用必须在 transaction 块之后（提交后才写盘）
+    // prune 侧：writeArchiveFile 调用必须在事务中完成
     const retention = readFileSync(resolve(import.meta.dirname, '../src/application/usecases/snapshotRetention.ts'), 'utf8');
     const txnEnd = retention.indexOf('await deps.unitOfWork.transaction');
-    const writeCall = retention.indexOf('writeArchiveFile!({');
+    const writeCall = retention.indexOf('writeArchiveFile!(');
     expect(txnEnd).toBeGreaterThan(0);
     expect(writeCall).toBeGreaterThan(txnEnd);
+    expect(writeCall).toBeLessThan(retention.indexOf("\n  });", txnEnd));
   });
 
   it('⑩ 反向探针（doc 81 · O9 必须修 #3）：裁剪调用回到主 try（无独立 catch）时结构机检必红', () => {

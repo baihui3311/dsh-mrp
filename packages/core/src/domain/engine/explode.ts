@@ -54,6 +54,8 @@ export interface ExplodedMaterial {
 }
 
 export interface ExplodeInput {
+  readonly mps?: boolean;
+  readonly substitute?: boolean;
   readonly snapshotDate: string;
   readonly materials: ReadonlyMap<string, Material>;
   readonly bomVersions: readonly BomVersion[];
@@ -133,87 +135,109 @@ export function explodeBom(input: ExplodeInput): ExplodeResult {
     if (gross > 0) ensure(materialId);
   }
 
-  // 逐层展开：成品为 0，每下一层加 1。
-  // 每个物料只展开一次 —— 同一物料在多条路径出现时按物料合并（PRD 7.2），
-  // 合并后只按合并后的毛需求计算一次净需求与建议量。
-  let frontier = [...accumulated.keys()];
+  const alternative = (line: BomLine) => {
+    const id = line.substituteMaterialId;
+    return input.substitute && id && id !== line.childMaterialId && (line.substituteRatio ?? 0) > 0
+      && input.materials.get(id)?.status === 'enabled' ? id : null;
+  };
+
+  // 只统计需求可达且参与展开的边。父件全部结算后才能对汇合件取整一次。
+  const reachable = new Set(accumulated.keys());
+  const incoming = new Map<string, number>();
+  const edges = new Map<string, string[]>();
+  for (const parent of reachable) {
+    if (input.mps || input.materials.get(parent)?.acquisition === 'purchase') continue;
+    const outgoing: string[] = [];
+    for (const { line } of children.get(parent) ?? []) {
+      const child = line.childMaterialId;
+      if (cyclicPairs.has(`${parent}->${child}`)) continue;
+      for (const id of [child, alternative(line)]) {
+        if (!id) continue;
+        reachable.add(id);
+        outgoing.push(id);
+        incoming.set(id, (incoming.get(id) ?? 0) + 1);
+      }
+    }
+    edges.set(parent, outgoing);
+  }
+
   const levelOf = new Map<string, number>();
-  for (const materialId of frontier) levelOf.set(materialId, 0);
+  const queue = [...reachable].filter(id => !incoming.has(id));
+  for (const materialId of queue) {
+    for (const child of edges.get(materialId) ?? []) {
+      const remaining = incoming.get(child)! - 1;
+      incoming.set(child, remaining);
+      if (remaining === 0) queue.push(child);
+    }
+    if (input.mps || !accumulated.has(materialId)) continue;
+    const material = input.materials.get(materialId);
+    if (!material) continue;
+    // 采购件停止展开
+    if (material.acquisition === 'purchase') continue;
 
-  const processed = new Set<string>();
-  let guard = 0;
-  while (frontier.length > 0 && guard < 64) {
-    guard += 1;
-    const next = new Set<string>();
+    const entry = ensure(materialId);
+    const gross = q4(entry.independent + entry.upstream);
+    if (gross <= 0) continue;
 
-    for (const materialId of frontier) {
-      if (processed.has(materialId)) continue;
-      processed.add(materialId);
+    const position = input.inventory.get(materialId) ?? ZERO_INVENTORY;
+    const net = computeNetRequirement({
+      grossRequirement: gross,
+      onHand: position.onHand,
+      inTransit: position.inTransit,
+      allocated: position.allocated,
+    }).netRequirement;
+    const lot = applyLotSizing({
+      netRequirement: net,
+      safetyStock: material.safetyStock,
+      minOrderQty: material.minOrderQty,
+      packMultiple: material.packMultiple,
+      fixedLot: material.fixedLot,
+      lotSizingRule: input.lotSizingRule,
+    });
 
-      const material = input.materials.get(materialId);
-      if (!material) continue;
-      // 采购件停止展开
-      if (material.acquisition === 'purchase') continue;
+    const level = levelOf.get(materialId) ?? 0;
 
-      const entry = ensure(materialId);
-      const gross = q4(entry.independent + entry.upstream);
-      if (gross <= 0) continue;
+    /**
+     * doc 39：回灌轮的父件量 = 上一轮「按期间合并后的合计建议量」。
+     * 未给 override 时仍是 `lot.suggestedQty`（改造前口径，逐值不变）。
+     */
+    const effectiveQty =
+      input.suggestedQtyOverride?.has(materialId) === true
+        ? q4(input.suggestedQtyOverride.get(materialId)!)
+        : lot.suggestedQty;
 
-      const position = input.inventory.get(materialId) ?? ZERO_INVENTORY;
-      const net = computeNetRequirement({
-        grossRequirement: gross,
-        onHand: position.onHand,
-        inTransit: position.inTransit,
-        allocated: position.allocated,
-      }).netRequirement;
-      const lot = applyLotSizing({
-        netRequirement: net,
-        safetyStock: material.safetyStock,
-        minOrderQty: material.minOrderQty,
-        packMultiple: material.packMultiple,
-        fixedLot: material.fixedLot,
-        lotSizingRule: input.lotSizingRule,
-      });
+    for (const edge of children.get(materialId) ?? []) {
+      const childId = edge.line.childMaterialId;
+      if (cyclicPairs.has(`${materialId}->${childId}`)) continue;
 
-      const level = levelOf.get(materialId) ?? 0;
-
-      /**
-       * doc 39：回灌轮的父件量 = 上一轮「按期间合并后的合计建议量」。
-       * 未给 override 时仍是 `lot.suggestedQty`（改造前口径，逐值不变）。
-       */
-      const effectiveQty =
-        input.suggestedQtyOverride?.has(materialId) === true
-          ? q4(input.suggestedQtyOverride.get(materialId)!)
-          : lot.suggestedQty;
-
-      for (const edge of children.get(materialId) ?? []) {
-        const childId = edge.line.childMaterialId;
-        if (cyclicPairs.has(`${materialId}->${childId}`)) continue;
-
-        const scrapFactor = input.includeScrap ? 1 + edge.line.scrapRate : 1;
-        const contribution = q4(effectiveQty * edge.line.usage * scrapFactor);
-
-        const childEntry = ensure(childId);
+      const scrapFactor = input.includeScrap ? 1 + edge.line.scrapRate : 1;
+      const required = q4(effectiveQty * edge.line.usage * scrapFactor);
+      const alt = alternative(edge.line);
+      const stock = input.inventory.get(childId) ?? ZERO_INVENTORY;
+      const used = accumulated.get(childId);
+      const available = Math.max(0, q4(stock.onHand + stock.inTransit - stock.allocated
+        - (used?.independent ?? 0) - (used?.upstream ?? 0)));
+      const shortage = alt ? q4(Math.max(0, required - available)) : 0;
+      const add = (id: string, contribution: number) => {
+        const childEntry = ensure(id);
         childEntry.upstream = q4(childEntry.upstream + contribution);
         childEntry.contributions.push({
           parentMaterialId: materialId,
-          childMaterialId: childId,
+          childMaterialId: id,
           parentSuggestedQty: effectiveQty,
-          usage: q6(edge.line.usage),
+          usage: q6(shortage && effectiveQty ? contribution / (effectiveQty * scrapFactor) : edge.line.usage),
           scrapRate: q6(edge.line.scrapRate),
           contribution,
           bomVersionNo: edge.versionNo,
           offsetDays: edge.line.offsetDays,
         });
-
-        // 同一物料多路径合并时取最深层级
-        levelOf.set(childId, Math.max(levelOf.get(childId) ?? 0, level + 1));
-        if (!processed.has(childId)) next.add(childId);
-      }
+        levelOf.set(id, Math.max(levelOf.get(id) ?? 0, level + 1));
+      };
+      if (!shortage || required > shortage) add(childId, q4(required - shortage));
+      if (alt && shortage) add(alt, q4(shortage * edge.line.substituteRatio!));
     }
-
-    frontier = [...next];
   }
+  if (queue.length !== reachable.size) throw new Error('替代料引入循环引用，无法展开');
 
   const result: ExplodedMaterial[] = [];
   for (const [materialId, entry] of accumulated) {
@@ -273,5 +297,5 @@ export function explodeBom(input: ExplodeInput): ExplodeResult {
     return gross > 0;
   });
 
-  return { materials: result, cycles, bomGaps };
+  return { materials: result, cycles: input.mps ? [] : cycles, bomGaps: input.mps ? [] : bomGaps };
 }
