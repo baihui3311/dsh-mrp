@@ -62,7 +62,7 @@ const AUTH03 = strip(readFileSync(join(REPO, 'screens/src/auth/AUTH03Transfer.ts
 const AUTH01 = strip(readFileSync(join(REPO, 'screens/src/auth/AUTH01Activate.tsx'), 'utf8'));
 
 /** 同步落定的 thenable：真 Promise 的回调永远赶不上同步的 renderToStaticMarkup */
-// doc 86 · 开源子集：KPT 会话检查对照套件整体剔除（key-portal/web 不在 staging）
+// doc 86 · 开源子集：KPT 会话检查对照套件整体剔除
 
 describe('docs/84 · 缺陷 2：AUTH03 不再伪造组件比对基线', () => {
   it('REINSTALL + matched=0（基线不可得）→ 不给豁免，走常规判定', () => {

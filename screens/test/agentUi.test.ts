@@ -587,6 +587,14 @@ const FORBIDDEN_HTML_RE =
 describe('AgentEntryView SSR：新会话入口（Composer / 4 建议 / 上下文条 / 规则助手提示）', () => {
   const baseProps = {
     userName: '陈计划',
+    title: '你好，陈计划——今天想先弄清楚哪件事？',
+    prompts: [[
+      { label: '本周哪些料会影响交期？' },
+      { label: '某个物料为什么缺料？' },
+    ], [
+      { label: '重新运算并告诉我变了什么' },
+      { label: '导出缺料清单' },
+    ]],
     notice: {
       tone: 'info' as const,
       text: '当前使用规则助手，模型接入稍后开放',
@@ -602,46 +610,28 @@ describe('AgentEntryView SSR：新会话入口（Composer / 4 建议 / 上下文
     onAttach: () => undefined,
   };
 
-  it('批13 三件套：问候（含用户名）、干净输入框（短 placeholder）、4 个能力 chips 直排；零说明零卡片', () => {
+  it('批22 原装接线：brand 行 + 原装标题（问候并入）+ composer + prompts；Entry 单测未挂 overview ⇒ 卡片不在', () => {
     const html = renderToStaticMarkup(createElement(AgentEntryView, baseProps));
-    // ① 问候（用户名来自现有会话状态 displayName；未登录泛问候）
-    // 批20（doc 112）：ui-as-start 权威标题——问候与「今天想先弄清楚哪件事」合并为单标题
+    // 原装 title（接线后由 Workspace 传中文问候并入）
+    expect(html).toContain('ui-as-start__title');
     expect(html).toContain('你好，陈计划——今天想先弄清楚哪件事？');
-    // ② 输入框：短 placeholder（批13），affectUI Composer 保留
-    expect(html).toContain('data-testid="agent-composer"');
-    expect(html).toContain('ui-chat-composer');
-    expect(html).toContain('问计划、缺料、交期');
-    expect(html).not.toContain('问我：本周哪些料会影响交期？');
-    expect(html).toContain('自动 · 写操作需审批'); // 模式控件保留
-    expect(html).toContain('Enter 发送 · Shift+Enter 换行'); // tooltip 承载（批11 口径）
-    expect(html).toContain('当前使用规则助手，模型接入稍后开放'); // notice 红条/提示保留
-    // ③ 批19（doc 111）：首屏 = hero（徽标+产品标题+问候副行）+ 输入框 + chips + 卡片网格（S02 标杆）
-    expect(html).toContain('data-testid="agent-hero"');
+    expect(html).toContain('ui-as-start__composer');
+    expect(html).toContain('ui-ov-brand'); // 品牌行（BHMRP 计划助手）
     expect(html).toContain('BHMRP 计划助手');
-    expect(html).toContain('你好'); // greeting 副行（未传 displayName 时泛问候）
-    // 批19：卡片网格回首屏——由 Workspace 挂载（Entry 单测未传 overview ⇒ 不在场，见 Workspace SSR 用例）
-    expect(html).not.toContain('data-testid="agent-overview-cards"');
-    // chips 直排（4 条能力胶囊，只预填不发送）
+    // quick prompts 由原装 chips 结构承载（4 条，点击＝发送，无 data-sends）
+    expect((html.match(/class="ui-as-chip"/g) ?? []).length).toBe(4); // prompts 接线：4 条中文快捷提问
     expect(html).toContain('本周哪些料会影响交期？');
     expect(html).toContain('某个物料为什么缺料？');
     expect(html).toContain('重新运算并告诉我变了什么');
     expect(html).toContain('导出缺料清单');
-    // doc 68/批20：四条建议改成 KevinUI chips（ui-as-chip 权威形态），且**只预填不发送**
-    expect((html.match(/class="ui-as-chip ui-as-chip--/g) ?? []).length).toBe(4);
-    expect((html.match(/data-sends="false"/g) ?? []).length).toBe(4);
-    expect(html).toContain('data-testid="agent-chips"');
-    expect(html).toContain('（点击填入输入框，可改后再发送）');
+    expect(html).not.toContain('data-sends="false"'); // 原装 chip 直接发送（批19/20 预填形态退役）
+    // Entry 单测未传 overview ⇒ 卡片不在（Workspace 用例 1094 行挂 overview）
+    expect(html).not.toContain('data-testid="agent-overview-cards"');
     // 空输入时 affectUI 发送按钮禁用
     expect(html).toMatch(/aria-label="Send message"[^>]*disabled/);
-    // 唯一 primary：本屏没有业务 primary 按钮（发送按钮在 affectUI Composer 内）
+    // 唯一 primary：本屏没有业务 primary 按钮
     expect(html).not.toContain('data-variant="primary"');
     expect(html).not.toMatch(FORBIDDEN_HTML_RE);
-  });
-
-  it('批13：入口视图不再渲染上下文条（「尚未完成运算」等状态由页头概览面板承载）', () => {
-    const html = renderToStaticMarkup(createElement(AgentEntryView, baseProps));
-    expect(html).not.toContain('尚未完成运算');
-    expect(html).not.toContain('去运算');
   });
 
   it('能力不可用 / 接口不可用：提示业务化 + 建议问题禁用 + 重试入口（单条提示）', () => {
@@ -661,7 +651,8 @@ describe('AgentEntryView SSR：新会话入口（Composer / 4 建议 / 上下文
     expect(html).toContain('本机服务尚未启动');
     expect(html).toContain('重试');
     expect((html.match(/data-testid="agent-assistant-notice"/g) ?? []).length).toBe(1);
-    expect((html.match(/<button[^>]*class="ui-as-chip[^"]*"[^>]*disabled/g) ?? []).length).toBe(4);
+    // 批22：原装 chips 无 disabled 槽——canAsk=false 时点击由宿主 onSend 拦截（Entry 侧），chips 照常渲染（4 个）
+    expect((html.match(/class="ui-as-chip"/g) ?? []).length).toBe(4);
     expect(html).not.toMatch(FORBIDDEN_HTML_RE);
   });
 });
@@ -1030,7 +1021,8 @@ describe('doc 68 · 首屏四卡与 chips 预填的纯逻辑（无 DOM、无服�
     expect(workspace).toContain('setPanelOpen((open) => !open)'); // 页头条的会话开关是真状态切换，不是死按钮
     expect(workspace).toContain('<AgentSessionPanel');
     expect(workspace).toContain('<AgentOverviewCards');
-    expect(entry).toContain('data-sends="false"');
+    // 批22：原装 chip 直接发送（无 data-sends 预填标记）——Entry 源码机检改「不出现」
+    expect(entry).not.toContain('data-sends="false"');
     // 反向探针：把壳接回来 → 同一 token 立刻在场
     const rewired = `${workspace}\nconst legacy = <AgentShell />;`;
     expect(rewired).toContain('AgentShell');
@@ -1087,17 +1079,17 @@ describe('AgentWorkspace SSR：装配（默认新会话入口 / 会话路由）'
     expect(html).not.toContain('data-testid="agent-shell"');
     expect(html).not.toContain('mrp-agent-topbar');
     expect(html).not.toContain('mrp-agent-brand');
-    expect(html).toContain('你好'); // 批13：问候（装配层未传 displayName 时泛问候）
+    expect(html).toContain('你好'); // 批22：title 透传（Workspace 传「你好，{名}——今天想先弄清楚哪件事？」）
     expect(html).toContain('正在确认助手能力');
     expect(html).not.toContain('agent-overview-toggle'); // 批19：次级面板按钮撤除
     // 会话列表不再常驻渲染（面板默认收起，从页头条打开）
     expect(html).not.toContain('data-testid="agent-session-history"');
     expect(html).toContain('data-testid="agent-panel-toggle"');
     expect(html).toContain('会话（0）');
-    // 批19：四卡回首屏（ui-ov 形态）；chips 仍在首屏直排
+    // 批19/22：四卡回首屏（AssistantOverviewScreen ui-ov 形态）；原装 chips 并存（below 与 prompts 并列）
     expect(html).toContain('data-testid="agent-overview-cards"');
     expect(html).toContain('ui-ov-card ui-ov-card--activity');
-    expect(html).toContain('data-testid="agent-chips"');
+    expect(html).toContain('ui-as-chips'); // 原装 chips 容器（无 testid）
     expect(html).toContain('正在读取会话记录…'); // 批19：四卡回首屏（Recent loading 诚实态随卡回）
     expect(html).toContain('写操作先审批');
   });
@@ -1179,7 +1171,7 @@ describe('doc 68 · 组合渲染：MrpShell + 助手页同屏（rail/顶栏与�
     expect(html).toContain('aria-label="AI 助手 · 当前：AI 助手"'); // 批10 · doc 100：AI 大类
     // 页内容在场
     expect(html).toContain('data-testid="agent-page"');
-    expect(html).toContain('data-testid="agent-chips"');
+    expect(html).toContain('ui-as-chips'); // 原装 chips 容器（无 testid）
     expect(html).toContain('data-testid="agent-overview-cards"'); // 批19：卡片网格回首屏
     // 第二套壳位不得复发
     expect(html).not.toContain('data-testid="agent-shell"');

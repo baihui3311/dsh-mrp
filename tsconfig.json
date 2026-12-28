@@ -16,10 +16,5 @@
     "apps/*/tools/**/*.ts",
     "apps/preview/vite.config.ts",
     "vitest.config.ts"
-  ],
-  "exclude": [
-    "node_modules",
-    "tools/dsh-plugin",
-    "dist"
   ]
 }

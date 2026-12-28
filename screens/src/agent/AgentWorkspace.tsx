@@ -35,7 +35,6 @@ import {
   buildSessionActivity,
   pickLatestCompletedRun,
   pickRecentSessions,
-  prefillFromSuggestion,
   reduceAgentSseEvent,
   type AgentLicenseState,
   summarizeApprovalQueue,
@@ -113,7 +112,6 @@ export function AgentWorkspace({
   const [attachNotice, setAttachNotice] = useState<string | null>(null);
   // doc 68：会话列表从「自成一档的壳侧栏」搬进页内面板（壳只剩 MrpShell 一档）
   const [panelOpen, setPanelOpen] = useState(false);
-  const [prefill, setPrefill] = useState<{ text: string; token: number } | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const justCreatedRef = useRef<string | null>(null);
@@ -383,12 +381,6 @@ export function AgentWorkspace({
     void sendQuestion(suggestion.prompt, suggestion.intent);
   };
 
-  const handlePickChip = (suggestion: AgentSuggestion): void => {
-    // chip 只预填，不发送（发送由用户按 Enter 决定；写操作仍会先请求审批）
-    setPrefill((prev) => prefillFromSuggestion(suggestion, (prev?.token ?? 0) + 1));
-    setPanelOpen(false);
-  };
-
   const pendingApprovals = approvalQueue?.pending ?? 0;
 
   return (
@@ -452,17 +444,10 @@ export function AgentWorkspace({
         ) : (
           <AgentEntryView
             userName={sessionInfo?.displayName ?? null}
+            title={`你好${sessionInfo?.displayName ? `，${sessionInfo.displayName}` : ''}——今天想先弄清楚哪件事？`}
             notice={notice}
-            busy={busy}
             canAsk={canAsk}
-            attachNotice={attachNotice}
-            inputError={inputError}
-            onSend={(content, intent) => void sendQuestion(content, intent)}
-            onSendSuggestion={handleSendSuggestion}
-            onPickChip={handlePickChip}
-            prefill={prefill}
-            onAttach={handleAttach}
-            onRetryTools={toolsResource.reload}
+            onSend={(content) => void sendQuestion(content)}
             overview={
               <AgentOverviewCards
                 activity={activity}

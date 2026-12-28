@@ -65,6 +65,13 @@ export type AssistantHomeScreenProps = Pick<AppShellProps, "onNavigate" | "works
   below?: ReactNode;
   /** While your data loads: the quick prompts and the connected apps in the composer's tray show gray placeholders in the shape of the real ones; the composer stays, sending waits */
   loading?: boolean;
+  /* ── 批22（doc 114）数据接线：接线即作者预期（缺省 = 原演示行为，逐字保留）。
+        contentOnly：只渲染中央区（title+composer+chips），**不包 AppShell**——宿主已有自己的壳（MRP 统一壳）；
+        prompts：quick prompts 覆盖（缺省 = 演示 suggestions）；onSendMessage：发送走宿主真实链
+       （给了则不进内置演示 chat；缺省 = 原内置演示回复）。 */
+  readonly contentOnly?: boolean;
+  readonly prompts?: readonly { label: string; icon?: IconSvgElement }[][];
+  readonly onSendMessage?: (text: string) => void;
 };
 
 /** Prepared answers – picked by a keyword in the prompt; replace with your model's answer */
@@ -144,16 +151,30 @@ export const recentChats: ShellChat[] = [
 /** Label widths of the quick prompts while they load – the rows and their count as in the sample */
 const chipSkel = [[104, 92, 114, 70], [88, 80, 82]];
 
-export function AssistantHomeScreen({ title, below, loading, ...props }: AssistantHomeScreenProps) {
+export function AssistantHomeScreen({
+  title,
+  below,
+  loading,
+  contentOnly,
+  prompts: promptsProp,
+  onSendMessage,
+  ...props
+}: AssistantHomeScreenProps) {
+  // 批22（doc 114）：接线模式——中央区不包 AppShell、prompts 覆盖、发送走宿主链；缺省 = 原演示行为
+  const quickPrompts = promptsProp ?? suggestions;
   // start: greeting in the middle · leaving: greeting and chips fade · chat: thread on top, composer at the bottom
-  const [phase, setPhase] = useState<"start" | "leaving" | "chat">("start");
+  const [demoPhase, setDemoPhase] = useState<"start" | "leaving" | "chat">("start");
   const chat = useChatThread(replyFor);
+  const wired = onSendMessage !== undefined;
+  const phase = wired ? ("start" as const) : demoPhase;
+  const setPhase = setDemoPhase;
   const slot = useRef<HTMLDivElement>(null);
   const from = useRef<DOMRect | null>(null);
   const thread = useRef<HTMLDivElement>(null);
 
   const send = (text: string) => {
     if (loading) return;
+    if (wired) return onSendMessage?.(text);
     if (phase !== "start") return chat.send(text);
     from.current = slot.current?.getBoundingClientRect() ?? null;
     setPhase("leaving");
@@ -177,13 +198,7 @@ export function AssistantHomeScreen({ title, below, loading, ...props }: Assista
     el.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 720, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
   }, [phase]);
 
-  return (
-    // The work area on the right starts folded away; its icon in the top right corner opens it
-    <AppShell active="New chat" workArea={{ artifacts: sampleArtifacts, newTab: { sources: sampleSources } }} defaultPanelOpen={false} chats={recentChats} onOpenChat={() => props.onNavigate?.("Chat")} {...props}>
-      <style href="ui-screen-assistant-home" precedence="default">
-        {css}
-      </style>
-
+  const start = (
       <section className="ui-as-start" data-phase={phase} data-wide={below && phase !== "chat" ? "" : undefined}>
         {phase === "chat" && (
           <div ref={thread} className="ui-as-start__thread">
@@ -212,9 +227,9 @@ export function AssistantHomeScreen({ title, below, loading, ...props }: Assista
             ))}
           </Loading>
         )}
-        {phase !== "chat" && !below && !loading && suggestions.some((row) => row.length > 0) && (
+        {phase !== "chat" && !below && !loading && quickPrompts.some((row) => row.length > 0) && (
           <div className="ui-as-chips">
-            {suggestions.map((row, i) => (
+            {quickPrompts.map((row, i) => (
               <div key={i} className="ui-as-chips__row">
                 {row.map((s, j) => (
                   <button
@@ -226,7 +241,7 @@ export function AssistantHomeScreen({ title, below, loading, ...props }: Assista
                     title={s.label}
                     onClick={() => send(s.label)}
                   >
-                    <Icon icon={s.icon} size={15} />
+                    {s.icon ? <Icon icon={s.icon} size={15} /> : null}
                     <span>{s.label}</span>
                   </button>
                 ))}
@@ -235,6 +250,26 @@ export function AssistantHomeScreen({ title, below, loading, ...props }: Assista
           </div>
         )}
       </section>
+  );
+
+  // 批22（doc 114）：contentOnly = 中央区直渲染（宿主壳已有）；缺省 = 原样包 AppShell（演示壳行为逐字保留）
+  if (contentOnly) {
+    return (
+      <>
+        <style href="ui-screen-assistant-home" precedence="default">
+          {css}
+        </style>
+        {start}
+      </>
+    );
+  }
+  return (
+    // The work area on the right starts folded away; its icon in the top right corner opens it
+    <AppShell active="New chat" workArea={{ artifacts: sampleArtifacts, newTab: { sources: sampleSources } }} defaultPanelOpen={false} chats={recentChats} onOpenChat={() => props.onNavigate?.("Chat")} {...props}>
+      <style href="ui-screen-assistant-home" precedence="default">
+        {css}
+      </style>
+      {start}
     </AppShell>
   );
 }

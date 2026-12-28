@@ -34,6 +34,8 @@ export * from './components/businessCopy';
 export { Button, type ButtonProps } from './vendor/kevinui/button';
 export { Badge, type BadgeProps, type BadgeTone } from './vendor/kevinui/badge';
 export { Card, CardHeader, CardContent, type CardProps } from './vendor/kevinui/card';
+export { AssistantHomeScreen, type AssistantHomeScreenProps } from './vendor/kevinui/assistant-home';
+export { AssistantOverviewScreen, type AssistantOverviewScreenProps } from './vendor/kevinui/assistant-overview';
 export { Checkbox, type CheckboxProps } from './vendor/kevinui/checkbox';
 export { Dialog, AlertDialog, type DialogProps } from './vendor/kevinui/dialog';
 export { EmptyState, type EmptyStateProps } from './vendor/kevinui/empty-state';

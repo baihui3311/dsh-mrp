@@ -18,32 +18,30 @@ import { EmptyState, Icon, Loading, Skeleton, fileGlyph } from "./app-shell";
 /** Sample content – replace with your own data */
 const WEEKS = 40;
 /** Chats per day for the last 40 weeks, oldest first – quiet at the weekends, busier towards now */
-const days = Array.from({ length: WEEKS * 7 }, (_, i) => {
+const demoDays = Array.from({ length: WEEKS * 7 }, (_, i) => {
   const week = Math.floor(i / 7);
   const weekday = i % 7;
   const noise = (Math.sin(i * 12.9898) * 43758.5453) % 1;
   const base = (week / WEEKS) * 5 + (weekday >= 5 ? -2.5 : 1);
   return Math.max(0, Math.round(base + Math.abs(noise) * 4 - 1.5));
 });
-/** The last day of the grid – fixed for the sample, so the page renders the same everywhere; use today in your app */
-const LAST_DAY = new Date(2026, 10, 7);
-const dayOf = (i: number) => new Date(LAST_DAY.getFullYear(), LAST_DAY.getMonth(), LAST_DAY.getDate() - (days.length - 1 - i));
+const filesTotalDemo = 11;
 const dayLabel = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric" });
 const chatsLabel = (n: number) => (n === 0 ? "No chats" : n === 1 ? "1 chat" : `${n} chats`);
 const level = (n: number) => (n <= 0 ? 0 : n <= 2 ? 1 : n <= 4 ? 2 : n <= 6 ? 3 : 4);
 
-const recent = [
+const demoRecent = [
   { title: recentChats[0]?.title ?? "Q3 launch messaging", at: "2 hours ago" },
   { title: recentChats[1]?.title ?? "Ad hooks for the linen overshirt", at: "Yesterday" },
   { title: recentChats[3]?.title ?? "Logo usage on partner sites", at: "3 days ago" },
 ];
-const files = [
+const demoFiles = [
   { name: "q3-launch-plan.md", at: "1 hour ago", where: "Q3 Campaign" },
   { name: "budget-by-channel.csv", at: "Yesterday", where: "Q3 Campaign" },
   { name: "competitor-pricing.csv", at: "Tue", where: "Research" },
 ];
-const usage = { used: 1284, limit: 2000, resets: "Dec 1" };
-const month = [
+const demoUsage = { used: 1284, limit: 2000, resets: "Dec 1" };
+const demoMonth = [
   { label: "Chats", value: 36, delta: 12 },
   { label: "Files made", value: 14, delta: -3 },
 ];
@@ -71,6 +69,20 @@ export type AssistantOverviewScreenProps = Omit<AssistantHomeScreenProps, "title
   loading?: boolean;
   /** A new workspace: the composer stays, the board under it gives way to one empty state with a Start a chat button that puts the cursor in the composer */
   empty?: boolean;
+  /* ── 批22（doc 114）数据接线：以下 props 缺省 = 原模块级演示常量（逐字保留）；接线即作者预期（源码自注 Sample content – replace with your own data）。
+        结构/样式/布局零改动：仅把消费点从常量改为 props。 */
+  /** Chats per day for the activity heat grid, oldest first（缺省 = 演示 40 周） */
+  readonly activity?: readonly number[];
+  /** 最近对话行（title/at 形状与演示一致） */
+  readonly recent?: readonly { title: string; at: string }[];
+  /** 本月用量（used/limit/resets——MRP 映射为完成数/月运算总数/月标签） */
+  readonly usage?: { used: number; limit: number; resets: string };
+  /** 给助手生成的文件（无真实数据源时传 [] —— 列表诚实空，more 角标随 total 缺省隐藏） */
+  readonly files?: readonly { name: string; at: string; where: string }[];
+  /** files 卡「N more」角标总数（缺省 = 演示 11；MRP 无文件总数时传 0 → 角标隐藏） */
+  readonly filesTotal?: number;
+  /** This month 双统计（label/value/delta；无上月基线时 delta 传 0 → ±0） */
+  readonly month?: readonly { label: string; value: number; delta: number }[];
 };
 
 /** A gray bar centered in the text line it stands in for – the line keeps its height */
@@ -92,10 +104,29 @@ const SkelRows = ({ label, widths }: { label: string; widths: number[] }) => (
   </Loading>
 );
 
-export function AssistantOverviewScreen({ loading, empty: emptyProp, ...props }: AssistantOverviewScreenProps) {
+export function AssistantOverviewScreen({
+  loading,
+  empty: emptyProp,
+  activity: activityProp,
+  recent: recentProp,
+  usage: usageProp,
+  files: filesProp,
+  filesTotal = filesTotalDemo,
+  month: monthProp,
+  ...props
+}: AssistantOverviewScreenProps) {
+  // 批22（doc 114）数据接线：props 缺省回落演示常量（结构/样式零改动）
+  const activity = activityProp ?? demoDays;
+  // The last day of the grid – use today in your app（接线后以今天为最后一格）
+  const lastDay = new Date();
+  const dayOf = (i: number) => new Date(lastDay.getFullYear(), lastDay.getMonth(), lastDay.getDate() - (activity.length - 1 - i));
+  const recent = recentProp ?? demoRecent;
+  const usage = usageProp ?? demoUsage;
+  const files = filesProp ?? demoFiles;
+  const month = monthProp ?? demoMonth;
   // Loading wins over empty
   const empty = !!emptyProp && !loading;
-  const total = days.reduce((a, b) => a + b, 0);
+  const total = activity.reduce((a: number, b: number) => a + b, 0);
   const share = usage.limit > 0 ? Math.min(1, usage.used / usage.limit) : 1;
   const over = usage.used > usage.limit;
   const open = (label: string) => props.onNavigate?.(label);
@@ -115,13 +146,13 @@ export function AssistantOverviewScreen({ loading, empty: emptyProp, ...props }:
   // The keyboard walks the days: ← → a week, ↑ ↓ a day, Home and End the first and the last – the tip follows
   const cellAt = (i: number) => activityRef.current?.querySelector<HTMLElement>(`i[data-i="${i}"]`) ?? null;
   const onHeatKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    const at = tip?.i ?? days.length - 1;
+    const at = tip?.i ?? activity.length - 1;
     const step = { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 }[e.key];
-    const to = e.key === "Home" ? 0 : e.key === "End" ? days.length - 1 : e.key === "Escape" ? -1 : step !== undefined ? at + step : null;
+    const to = e.key === "Home" ? 0 : e.key === "End" ? activity.length - 1 : e.key === "Escape" ? -1 : step !== undefined ? at + step : null;
     if (to === null) return;
     e.preventDefault();
     if (to < 0) return setTip(null);
-    show(cellAt(Math.max(0, Math.min(days.length - 1, to))));
+    show(cellAt(Math.max(0, Math.min(activity.length - 1, to))));
   };
   return (
     <AssistantHomeScreen
@@ -162,7 +193,7 @@ export function AssistantOverviewScreen({ loading, empty: emptyProp, ...props }:
             {loading ? (
               <Loading label="Loading activity" className="ui-ov-heat ui-ov-skel-heat">
                 {/* The real grid of squares, unseen, keeps the size – one gray block lies over it */}
-                {Array.from({ length: WEEKS }, (_, w) => (
+                {Array.from({ length: Math.ceil(activity.length / 7) }, (_, w) => (
                   <span key={w} className="ui-ov-heat__week" aria-hidden="true">
                     {Array.from({ length: 7 }, (_, d) => (
                       <i key={d} />
@@ -182,13 +213,13 @@ export function AssistantOverviewScreen({ loading, empty: emptyProp, ...props }:
               // A tap shows the tip too – on touch there is no hover
               onPointerDown={onHeat}
               onPointerLeave={(e) => e.currentTarget !== document.activeElement && setTip(null)}
-              onFocus={() => tip === null && show(cellAt(days.length - 1))}
+              onFocus={() => tip === null && show(cellAt(activity.length - 1))}
               onBlur={() => setTip(null)}
               onKeyDown={onHeatKey}
             >
-              {Array.from({ length: WEEKS }, (_, w) => (
+              {Array.from({ length: Math.ceil(activity.length / 7) }, (_, w) => (
                 <span key={w} className="ui-ov-heat__week">
-                  {days.slice(w * 7, w * 7 + 7).map((n, d) => (
+                  {activity.slice(w * 7, w * 7 + 7).map((n, d) => (
                     <i key={d} data-i={w * 7 + d} data-level={level(n)} data-on={tip?.i === w * 7 + d ? "" : undefined} />
                   ))}
                 </span>
@@ -197,11 +228,11 @@ export function AssistantOverviewScreen({ loading, empty: emptyProp, ...props }:
             )}
             {/* Said once a day is picked from the keyboard */}
             <span className="ui-ov-sr" aria-live="polite">
-              {tip ? `${chatsLabel(days[tip.i])}, ${dayLabel.format(dayOf(tip.i))}` : ""}
+              {tip ? `${chatsLabel(activity[tip.i])}, ${dayLabel.format(dayOf(tip.i))}` : ""}
             </span>
             {tip && (
               <span className="ui-ov-tip" aria-hidden="true" style={{ "--tip-x": `${tip.x}px`, "--tip-y": `${tip.y}px` } as CSSProperties}>
-                <b>{chatsLabel(days[tip.i])}</b> · {dayLabel.format(dayOf(tip.i))}
+                <b>{chatsLabel(activity[tip.i])}</b> · {dayLabel.format(dayOf(tip.i))}
               </span>
             )}
             {loading ? (
@@ -297,7 +328,7 @@ export function AssistantOverviewScreen({ loading, empty: emptyProp, ...props }:
               </h2>
               {!loading && (
                 <button type="button" className="ui-ov-more" onClick={() => open("Folders")}>
-                  11 more
+                  {String(filesTotal - files.length)} more
                 </button>
               )}
             </div>
