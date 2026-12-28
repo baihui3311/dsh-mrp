@@ -113,9 +113,9 @@ describe('doc 75 · BHMRP Harness 插件（mocked-ctx）', () => {
     globalThis.fetch = realFetch;
   });
 
-  it("① 元数据：name=bhmrp；inject=[subprocess,tools,connection,webServer]（doc 83/84 实读定）", () => {
+  it("① 元数据：name=bhmrp；inject=[subprocess,tools,connection,connection:authentication,webServer]（doc 83/84+批12 SSO admit 实读定）", () => {
     assert.equal(name, 'bhmrp');
-    assert.deepEqual(inject, ['subprocess', 'tools', 'connection', 'webServer']);
+    assert.deepEqual(inject, ['subprocess', 'tools', 'connection', 'connection:authentication', 'webServer']);
   });
 
   it('② 缺省 spawn：宿主 Node 直跑 staging 内 server 源，cwd=仓根', async () => {
@@ -248,8 +248,8 @@ describe('doc 75 · BHMRP Harness 插件（mocked-ctx）', () => {
       engines: { dsh: string; node: string };
     };
     assert.equal(pkg.name, 'dsh-plugin-bhmrp-personal');
-    // 实测装载/运行的宿主版本（2026-12-28 实机 dsh 0.2.1-rc.5，随宿主升级实测更新）
-    assert.equal(pkg.engines.dsh, '0.2.1-rc.5');
+    // 实测装载/运行的宿主版本（2026-12-28 dsh 内核升级 0.4.0-rc.1，随宿主实测更新）
+    assert.equal(pkg.engines.dsh, '0.4.0-rc.1');
     assert.equal(pkg.engines.node, '>=22.13.0'); // 公司模板下限
   });
 });

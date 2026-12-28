@@ -34,7 +34,7 @@ export const name = 'bhmrp'
 // 否则属性访问即抛 `cannot get property ... without inject`（O-D1 的 mock-ctx 单测盖不住这条）。
 // 三服务在 web profile 组合中都有提供：subprocess（dsh-subprocess）/ tools（dsh-tools，base bundle）/
 // connection（dsh-client-connection，web-app bundle）。
-export const inject = ['subprocess', 'tools', 'connection', 'webServer'] as const
+export const inject = ['subprocess', 'tools', 'connection', 'connection:authentication', 'webServer'] as const
 
 /* ───────────── 配置契约（cordis.patch.yml 的 config: 块） ───────────── */
 
@@ -376,7 +376,13 @@ export function apply(ctx: HarnessContext, config: BhmrpPluginConfig = {}): void
     }
     // ① 宿主认证门（批12）：宿主未登录（cookie/launch token 无效）⇒ 透传宿主 401/403，
     // 行为与宿主原生页一致——iframe 内不会出现「宿主已登出而 MRP 仍可操作」的错位。
-    const admission = ctx.connection.admit(incoming)
+    let admission: { peer?: unknown; rejection?: number }
+    try {
+      admission = ctx.connection.admit(incoming) as { peer?: unknown; rejection?: number }
+    } catch (e) {
+      console.error('[bhmrp] admit 判定异常（fail-open 放行，宿主认证门本次跳过）:', String(e))
+      admission = {}
+    }
     if ('rejection' in admission && typeof admission.rejection === 'number') {
       outgoing.writeHead(admission.rejection, { 'content-type': 'text/plain; charset=utf-8' })
       outgoing.end(Buffer.from('dsh web authentication required; reopen the URL printed by dsh web.\n'))
