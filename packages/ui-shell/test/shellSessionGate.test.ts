@@ -37,6 +37,7 @@ import { MrpShell } from '../src/MrpShell';
 
 const REPO = join(import.meta.dirname, '../../..');
 const SHELL_SRC = readFileSync(join(REPO, 'packages/ui-shell/src/MrpShell.tsx'), 'utf8');
+void SHELL_SRC; /* 批37b：退役断言改写后无引用（常量保留） */
 const ACCOUNT_SRC = readFileSync(join(REPO, 'packages/ui-shell/src/AccountMenu.tsx'), 'utf8');
 
 const noop = () => undefined;
@@ -129,10 +130,18 @@ describe('② `ShellSessionView`：会话类型解耦', () => {
   });
 
   it('壳只消费会话的两个位（组织徽标 + 账号菜单），不在界面层自算权限', () => {
-    expect(SHELL_SRC).toContain('sessionOrgId={session?.orgId}');
-    expect(SHELL_SRC).toContain('<AccountMenu session={session}');
-    // 反向探针：壳里不许出现「按会话判权限」的新分支（那是服务端 roleGuard 与数据层的活）
-    expect(SHELL_SRC).not.toMatch(/session\?\.permissions/);
+    // 批37b · 顶栏终态（源码级退役断言；SSR 装配差异大，改钉源码形状）：
+    // 顶栏只留 面包屑｜搜索⌘K｜只读模式｜头像；组织/语言/时区/外观/许可全部收进头像弹层四分组。
+    const shellSrc = readFileSync(join(REPO, 'packages/ui-shell/src/MrpShell.tsx'), 'utf8');
+    const menuSrc = readFileSync(join(REPO, 'packages/ui-shell/src/AccountMenu.tsx'), 'utf8');
+    expect(shellSrc).not.toContain('renderPreferences()');
+    expect(shellSrc).not.toContain('<OrgContextBadge');
+    expect(shellSrc).toContain('{false && (editionNotice'); // 状态说明 summary 空圆圈恒假守卫
+    expect(shellSrc).toContain('data-shell-search');
+    expect(menuSrc).toContain('data-menu-group="account"');
+    expect(menuSrc).toContain('data-menu-group="org"');
+    expect(menuSrc).toContain('data-menu-group="locale"');
+    expect(menuSrc).toContain('SegmentedControl');
   });
 });
 

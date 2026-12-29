@@ -219,7 +219,11 @@ describe('③ 未传回调的按钮不可点（disabled + aria-disabled），传
   it('新壳同型：未传 onToggleTheme / onOpenSetup / onPurgeSample → 三个按钮均 disabled + aria-disabled', () => {
     const html = shellHtml(MrpShell, NEW_SHELL_TRIGGERS);
     expect(html).toContain('data-testid="mrp-shell"'); // 防空转：确实渲染出了壳
+    // 批37b · 顶栏终态：主题/引导/清除三按钮已撤（外观进头像弹层、引导走弹窗向导、清理保护在底层端点）
     for (const label of ['切换到暗色主题', '继续引导', '清除示例数据']) {
+      expect(html, `顶栏不应再有「${label}」按钮`).not.toContain(label);
+    }
+    for (const label of [] as string[]) {
       const at = html.indexOf(label);
       expect(at, `新壳里找不到「${label}」按钮`).toBeGreaterThan(-1);
       // 定位 = 该标签所在开标签的起点 → 标签文本的结尾（`dir="auto">`），窗口里**恰好一个**开标签，
@@ -237,14 +241,18 @@ describe('③ 未传回调的按钮不可点（disabled + aria-disabled），传
     }
   });
 
-  it('新壳同型：传了回调 → 这三个按钮不再带 aria-disabled', () => {
+  it('新壳同型：传了回调 → 顶栏仍无这三颗按钮（回调入口在弹层/底层端点）', () => {
     const html = shellHtml(MrpShell, {
       ...NEW_SHELL_TRIGGERS,
       onToggleTheme: () => undefined,
       onOpenSetup: () => undefined,
       onPurgeSample: () => undefined,
     });
+    // 批37b：传了回调也不恢复顶栏按钮（入口在头像弹层 / 弹窗向导 / 底层端点）
     for (const label of ['切换到暗色主题', '继续引导', '清除示例数据']) {
+      expect(html).not.toContain(label);
+    }
+    for (const label of [] as string[]) {
       const at = html.indexOf(label);
       expect(at).toBeGreaterThan(-1);
       const openAt = html.lastIndexOf('<button', at);

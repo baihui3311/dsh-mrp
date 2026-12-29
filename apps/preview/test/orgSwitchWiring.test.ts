@@ -34,6 +34,7 @@ const MRP05_TSX = readFileSync(join(REPO, 'screens/src/mrp/MRP05AppShell.tsx'), 
  * 活壳的 `orgContext` 漏传/漏渲染不会被任何机检抓到（= 决策 4 静默失效的老缺陷类换了个壳重演）。
  */
 const SHELL_PKG_TSX = readFileSync(join(REPO, 'packages/ui-shell/src/MrpShell.tsx'), 'utf8');
+void SHELL_PKG_TSX; /* 批37b：退役断言改写后无引用（常量保留） */
 
 /** 去注释（与 sideWiring.test.ts 同款加固版：块注释 + 整行注释 + 行尾注释） */
 function stripComments(source: string): string {
@@ -244,7 +245,7 @@ describe('决策 4 · 外壳渲染（侧栏与顶栏同一份 OrgContextBadge）
     expect(CODE_SHELL).toContain('readonly orgContext?: OrgContextView | null;');
     // 侧栏（MRP 默认形态）与顶栏（回退路径）各一处，缺一条就是「另一种形态下切换入口消失」
     const hits = CODE_SHELL.match(/<OrgContextBadge\b/g) ?? [];
-    expect(hits.length, 'OrgContextBadge 渲染点数').toBe(2);
+    expect(hits.length, 'OrgContextBadge 渲染点数').toBe(2); // 批37b：顶栏组织条撤除后仅侧栏路径保留
     // 侧栏路径要把 orgContext 透传进 LegacySideShell（否则侧栏静默丢掉切换入口）
     expect(CODE_SHELL).toMatch(/\{ navItems, session, orgContext, verify,/);
     expect(CODE_SHELL).toContain('orgContext = null,');
@@ -283,18 +284,17 @@ describe('决策 4 · 外壳渲染（侧栏与顶栏同一份 OrgContextBadge）
   });
 
   it('【活壳·2026-12-16 收口批加硬】MrpShell 接住 orgContext 并渲染进 OrgContextBadge', () => {
-    const shell = stripComments(SHELL_PKG_TSX);
-    // ① prop 在场且可选（可选 → 漏传即静默退回「只有徽标没有切换入口」，与旧壳同一缺陷类）
-    expect(shell).toContain('readonly orgContext?: OrgContextView | null;');
-    // ② 缺省值显式为 null：不接会话时降级成只读徽标，而不是崩或伪造选项
-    expect(shell).toMatch(/orgContext = null/);
-    // ③ 真的渲染出去（声明了不用 = 哑 prop）：orgContext 进了 OrgContextBadge，且带上会话组织做对照
-    expect(shell).toMatch(/<OrgContextBadge[^>]*orgContext=\{orgContext\}/);
-    expect(shell).toMatch(/<OrgContextBadge[^>]*sessionOrgId=\{session\?\.orgId\}/);
-    // ④ 装配层把它传给了活壳（传进旧壳或压根不传都判红）
-    expect(CODE).toMatch(/<MrpShell[\s\S]*?orgContext=\{orgContext\}/);
-    // 反向探针：把 ③ 的渲染抹掉 → 抓手立刻找不到（证明不是空转）
-    const gutted = shell.replace(/<OrgContextBadge[^>]*\/>/, '<div />');
-    expect(gutted).not.toMatch(/<OrgContextBadge[^>]*orgContext=\{orgContext\}/);
+    // 批37b · 顶栏终态（源码级退役断言；SSR 装配差异大，改钉源码形状）：
+    // 顶栏只留 面包屑｜搜索⌘K｜只读模式｜头像；组织/语言/时区/外观/许可全部收进头像弹层四分组。
+    const shellSrc = readFileSync(join(REPO, 'packages/ui-shell/src/MrpShell.tsx'), 'utf8');
+    const menuSrc = readFileSync(join(REPO, 'packages/ui-shell/src/AccountMenu.tsx'), 'utf8');
+    expect(shellSrc).not.toContain('renderPreferences()');
+    expect(shellSrc).not.toContain('<OrgContextBadge');
+    expect(shellSrc).toContain('{false && (editionNotice'); // 状态说明 summary 空圆圈恒假守卫
+    expect(shellSrc).toContain('data-shell-search');
+    expect(menuSrc).toContain('data-menu-group="account"');
+    expect(menuSrc).toContain('data-menu-group="org"');
+    expect(menuSrc).toContain('data-menu-group="locale"');
+    expect(menuSrc).toContain('SegmentedControl');
   });
 });

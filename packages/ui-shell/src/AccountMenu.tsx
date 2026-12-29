@@ -32,7 +32,7 @@
  * 不伪造一个账号身份、不显示 `role=undefined` 这类占位文案。
  */
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { Button, Dialog, permissionLabel } from '@mrp/ui';
+import { Button, Dialog, SegmentedControl, permissionLabel } from '@mrp/ui';
 import type { ShellSessionView } from './sessionView';
 import shell from './shell.module.css';
 import styles from './AccountMenu.module.css';
@@ -50,6 +50,16 @@ export interface AccountMenuProps {
   /** 退出登录（装配层的 `logoutAndRedirect`）；不传则菜单里不出现「退出登录」项 */
   readonly onLogout?: () => void;
   readonly className?: string;
+  /* ── 批37b · 头像弹层聚合（顶栏终态：面包屑｜搜索｜只读｜头像）── */
+  /** 组织全名（弹层组织区显示；短名显示 + title 全名可聚焦） */
+  readonly orgName?: string | null;
+  /** 当前外观（亮/暗）与切换（弹层分段控件；顶栏月亮按钮已撤） */
+  readonly theme?: 'light' | 'dark';
+  readonly onToggleTheme?: () => void;
+  /** 区域设置入口（语言与区域屏） */
+  readonly onOpenLocale?: () => void;
+  /** 许可入口（许可与版本页） */
+  readonly onOpenLicense?: () => void;
 }
 
 const ROLE_LABEL: Readonly<Record<string, string>> = {
@@ -67,7 +77,7 @@ function initialOf(session: ShellSessionView | null): string {
   return source.charAt(0) || '·';
 }
 
-export function AccountMenu({ session, onLogout, className }: AccountMenuProps) {
+export function AccountMenu({ session, onLogout, className, orgName = null, theme = 'light', onToggleTheme, onOpenLocale, onOpenLicense }: AccountMenuProps) {
   const [open, setOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -197,6 +207,8 @@ export function AccountMenu({ session, onLogout, className }: AccountMenuProps) 
           className={styles.menu}
           onKeyDown={onMenuKey}
         >
+          {/* 批37b 分组①：账号 */}
+          <li role="none" data-menu-group="account" style={{ padding: '4px 12px', fontSize: 'var(--aui-fs-xs, 11px)', color: 'var(--aui-text-muted, #6b7280)' }}>账号</li>
           {items.map((item) => (
             <li key={item.key} role="none">
               <button
@@ -213,6 +225,38 @@ export function AccountMenu({ session, onLogout, className }: AccountMenuProps) 
               </button>
             </li>
           ))}
+          {/* 批37b 分组②：组织（短名显示 + 全名可聚焦查看） */}
+          <li role="none" data-menu-group="org" style={{ padding: '4px 12px', fontSize: 'var(--aui-fs-xs, 11px)', color: 'var(--aui-text-muted, #6b7280)' }}>组织</li>
+          <li role="none">
+            <span tabIndex={0} title={orgName ?? '当前组织'} className={styles.item} style={{ display: 'block', cursor: 'default' }}>
+              {orgName ?? session?.orgId ?? '当前组织'}
+            </span>
+          </li>
+          {/* 批37b 分组③：区域设置（语言 / 时区入口 + 外观分段控件） */}
+          <li role="none" data-menu-group="locale" style={{ padding: '4px 12px', fontSize: 'var(--aui-fs-xs, 11px)', color: 'var(--aui-text-muted, #6b7280)' }}>区域设置</li>
+          {onOpenLocale ? (
+            <li role="none">
+              <button type="button" role="menuitem" tabIndex={-1} className={styles.item} onClick={() => { setOpen(false); onOpenLocale(); }}>
+                语言与时区
+              </button>
+            </li>
+          ) : null}
+          <li role="none" style={{ padding: '4px 12px' }}>
+            <span style={{ display: 'block', fontSize: 'var(--aui-fs-xs, 11px)', color: 'var(--aui-text-muted, #6b7280)', marginBottom: 4 }}>外观</span>
+            <SegmentedControl
+              options={[{ value: 'light', label: '亮' }, { value: 'dark', label: '暗' }]}
+              value={theme}
+              onChange={() => onToggleTheme?.()}
+            />
+          </li>
+          {/* 批37b 分组④：许可 */}
+          {onOpenLicense ? (
+            <li role="none">
+              <button type="button" role="menuitem" tabIndex={-1} className={styles.item} onClick={() => { setOpen(false); onOpenLicense(); }}>
+                许可与版本
+              </button>
+            </li>
+          ) : null}
         </ul>
       ) : null}
       {infoOpen ? <AccountInfoDialog session={session} onClose={() => setInfoOpen(false)} /> : null}

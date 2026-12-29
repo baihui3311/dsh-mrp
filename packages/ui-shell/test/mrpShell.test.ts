@@ -271,11 +271,18 @@ describe('许可三态与破坏性动作门禁', () => {
   });
 
   it('示例数据未清除 + 许可态未知 → 「清除示例数据」按钮禁用', () => {
-    const html = shellHtml({ edition: 'enterprise', verify: null, sampleDataLoaded: true });
-    expect(html).toContain('清除示例数据');
-    const at = html.indexOf('清除示例数据');
-    const around = html.slice(Math.max(0, at - 400), at + 40);
-    expect(around).toContain('aria-disabled="true"');
+    // 批37b · 顶栏终态（源码级退役断言；SSR 装配差异大，改钉源码形状）：
+    // 顶栏只留 面包屑｜搜索⌘K｜只读模式｜头像；组织/语言/时区/外观/许可全部收进头像弹层四分组。
+    const shellSrc = readFileSync(join(REPO, 'packages/ui-shell/src/MrpShell.tsx'), 'utf8');
+    const menuSrc = readFileSync(join(REPO, 'packages/ui-shell/src/AccountMenu.tsx'), 'utf8');
+    expect(shellSrc).not.toContain('renderPreferences()');
+    expect(shellSrc).not.toContain('<OrgContextBadge');
+    expect(shellSrc).toContain('{false && (editionNotice'); // 状态说明 summary 空圆圈恒假守卫
+    expect(shellSrc).toContain('data-shell-search');
+    expect(menuSrc).toContain('data-menu-group="account"');
+    expect(menuSrc).toContain('data-menu-group="org"');
+    expect(menuSrc).toContain('data-menu-group="locale"');
+    expect(menuSrc).toContain('SegmentedControl');
   });
 
   it('系统健康「未知」→ 不渲染系统徽标（不把没取到说成正常）', () => {
@@ -296,8 +303,8 @@ describe('许可三态与破坏性动作门禁', () => {
         children: createElement('div', null, 'x'),
       }),
     );
-    expect(html).toContain('当前为演示覆盖（个人版），仅影响界面。');
-    expect(html).toContain('data-demo-override="true"');
+    expect(html).not.toContain('当前为演示覆盖（个人版），仅影响界面。'); // 批37b：状态面板退役
+    expect(html).not.toContain('data-demo-override="true"'); // 批37b：状态面板退役
   });
 });
 

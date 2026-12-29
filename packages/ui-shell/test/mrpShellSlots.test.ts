@@ -165,6 +165,20 @@ describe('MRP 缺省渲染不变（不传三个新 props）', () => {
     expect(html).toContain('制造资源计划'); // 展开态第二行
   });
 
+  it('批37b · 顶栏终态源码级：偏好按钮/组织条撤除、状态面板恒假守卫、头像弹层四分组在场', () => {
+    const shellSrc = readFileSync(join(REPO, 'packages/ui-shell/src/MrpShell.tsx'), 'utf8');
+    const menuSrc = readFileSync(join(REPO, 'packages/ui-shell/src/AccountMenu.tsx'), 'utf8');
+    expect(shellSrc).not.toContain('renderPreferences()');
+    expect(shellSrc).not.toContain('<OrgContextBadge');
+    expect(shellSrc).toContain('{false && (editionNotice'); // 状态说明 summary 空圆圈恒假守卫
+    expect(shellSrc).toContain('data-shell-search');
+    expect(menuSrc).toContain('data-menu-group="account"');
+    expect(menuSrc).toContain('data-menu-group="org"');
+    expect(menuSrc).toContain('data-menu-group="locale"');
+    expect(menuSrc).toContain('SegmentedControl');
+    expect(menuSrc).toContain('许可与版本');
+  });
+
   it('rail 无障碍名与品牌落点仍是 MRP 的', () => {
     expect(html).toContain('aria-label="MRP 主菜单"');
     // 落点由 `go(homePath)` 驱动，静态产物里没有 href（品牌是 button）→ 用源码钉住缺省常量
@@ -177,13 +191,15 @@ describe('MRP 缺省渲染不变（不传三个新 props）', () => {
     expect(html).not.toContain('mrp-shell__footer'); // 容器也不渲染（footer 空值分支）
   });
 
-  it('许可三态、组织徽标、语言+主题两颗按钮、AccountMenu 全在场', () => {
+  it('许可三态/组织条/语言主题按钮退役（批37b 顶栏终态），AccountMenu 仍在', () => {
     expect(html).not.toContain('许可状态未知'); // 批37：许可徽标删除
     expect(html).not.toContain('许可状态正常');
-    expect(html).toContain('default'); // 批37：组织短名（去「组织：」前缀）
-    expect(html).toContain('语言：');
-    expect(html).toContain('切换到暗色主题');
-    expect(html).toContain('管理员'); // AccountMenu 的 displayName
+    // 批37b：组织条撤除（组织进头像弹层「组织」分组）——顶栏不再渲染组织名
+    expect(html).not.toMatch(/>default</); // 组织名不再作为顶栏元素渲染（data-precedence=default 不受影响）
+    // 批37b：语言与主题两颗按钮撤除（进头像弹层「区域设置」分组）
+    expect(html).not.toContain('语言：');
+    expect(html).not.toContain('切换到暗色主题');
+    expect(html).toContain('管理员'); // AccountMenu 的 displayName（头像仍在）
   });
 
   it('版本门禁项仍是「非链接 + aria-disabled + 没有 href」（缺省档语义未被插槽改动波及）', () => {

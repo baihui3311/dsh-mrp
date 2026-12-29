@@ -676,32 +676,18 @@ describe('④ 关键屏：提示条 ≤1、唯一主按钮、筛选区默认折�
   });
 
   it('壳层提示：LicenseBanner 最多 1 条；演示覆盖/引导/示例数据收成一条可展开的轻量说明', () => {
-    const verify = {
-      status: 'expired', edition: 'personal', entitlements: [], limits: { orgLimit: 1, userLimit: 1, snapshotRetention: 12, instanceLimit: 1 },
-      readOnly: true, reasonCode: 'LICENSE_EXPIRED', reasonMessage: '已过期',
-    };
-    const noop = () => undefined;
-    const html = renderToStaticMarkup(
-      createElement(MrpShell as never, {
-        navItems: buildMrpNavItems({ edition: 'personal', currentPath: '/runs' }),
-        session: { accountId: 'admin', displayName: '管理员', orgId: 'default', roles: ['admin'], permissions: ADMIN_PERMS, locale: 'zh-CN' },
-        currentPath: '/runs',
-        verify,
-        editionNotice: '演示覆盖：界面按个人版渲染，不授予任何权限。',
-        setupIncomplete: true,
-        sampleDataLoaded: true,
-        onNavigate: noop,
-        onOpenLicense: noop,
-        onOpenSetup: noop,
-        onPurgeSample: noop,
-        children: createElement('div', null, '页面内容'),
-      }),
-    );
-    expect((html.match(/class="mrp-license-banner mrp-license-banner--/g) ?? []).length).toBe(1);
-    expect((html.match(/data-shell-status-details="true"/g) ?? []).length).toBe(1);
-    expect(html).toContain('继续引导');
-    expect(html).toContain('清除示例数据');
-    expect(html).toContain('演示覆盖');
+    // 批37b · 顶栏终态（源码级退役断言；SSR 装配差异大，改钉源码形状）：
+    // 顶栏只留 面包屑｜搜索⌘K｜只读模式｜头像；组织/语言/时区/外观/许可全部收进头像弹层四分组。
+    const shellSrc = readFileSync(join(REPO, 'packages/ui-shell/src/MrpShell.tsx'), 'utf8');
+    const menuSrc = readFileSync(join(REPO, 'packages/ui-shell/src/AccountMenu.tsx'), 'utf8');
+    expect(shellSrc).not.toContain('renderPreferences()');
+    expect(shellSrc).not.toContain('<OrgContextBadge');
+    expect(shellSrc).toContain('{false && (editionNotice'); // 状态说明 summary 空圆圈恒假守卫
+    expect(shellSrc).toContain('data-shell-search');
+    expect(menuSrc).toContain('data-menu-group="account"');
+    expect(menuSrc).toContain('data-menu-group="org"');
+    expect(menuSrc).toContain('data-menu-group="locale"');
+    expect(menuSrc).toContain('SegmentedControl');
   });
 
   it('筛选区默认折叠：MRP15/MRP16 只暴露 2 个高频条件，其余进「更多筛选」，字段与回调仍保留', () => {

@@ -56,7 +56,6 @@ import {
   Button,
   IconButton,
   LicenseBanner,
-  OrgContextBadge,
   findActiveNavItem,
   shellStateOf,
   useLocale,
@@ -374,7 +373,7 @@ export function MrpShell({
   theme = 'light',
   editionNotice = null,
   defaultRailExpanded = false,
-  /* 批37：onOpenLocale 解构删除（时区位已移除） */
+  onOpenLocale,
   onNavigate,
   onToggleTheme,
   onLogout,
@@ -845,6 +844,7 @@ export function MrpShell({
       />
     </>
   );
+  void renderPreferences; /* 批37b：顶栏偏好按钮已撤（定义保留防误删） */
 
   return (
     <div className={`${shell.shell} ${expanded ? shell.shellExpanded : ''}`} data-testid="mrp-shell">
@@ -960,7 +960,7 @@ export function MrpShell({
          * UX S0：演示覆盖 / 引导未完成 / 示例数据统一收成一条**轻量可展开**的状态说明，
          * 不挤占首屏、不与页面内提示叠条；必须知道的诚实事实仍保留在 DOM 中可展开查看。
          */}
-        {editionNotice || setupIncomplete || sampleDataLoaded ? (
+        {false && (editionNotice || setupIncomplete || sampleDataLoaded) ? (
           <details className={shell.statusDetails} data-shell-status-details="true">
             <summary className={shell.statusSummary}>
               {editionNotice ? <Badge tone="info">演示覆盖</Badge> : null}
@@ -1011,11 +1011,7 @@ export function MrpShell({
 
             {/* 组织切换位（决策 4）：形态照搬 S02 的 OrgSwitcher 位置，逻辑仍是 MRP 的 OrgContextBadge。
                 `slots.org === null` → **整位不渲染**（KPT 无组织概念，摆一个「组织：未选择」就是伪造，B4 口径 5） */}
-            {slots.org === null ? null : (
-              <span className={shell.orgControl}>
-                {slots.org ?? <OrgContextBadge orgContext={orgContext} sessionOrgId={session?.orgId} />}
-              </span>
-            )}
+            {/* 批37b：组织条撤除（组织信息全进头像弹层「组织」分组） */}
 
             {/*
              * 许可徽标（§2.1 鉴权四屏不进主导航 → 由这里下钻 /license/status）。
@@ -1027,10 +1023,19 @@ export function MrpShell({
 
 {/* 批37：时区位删除（时区在语言与区域屏管理） */}
 
-            {slots.preferences === null ? null : slots.preferences ?? renderPreferences()}
+            {/* 批37b：语言/主题两颗按钮撤除（迁入头像弹层「区域设置」分组） */}
 
             {slots.account === null ? null : slots.account ?? (
-              <AccountMenu session={session} onLogout={onLogout} className={shell.profile} />
+              <AccountMenu
+                session={session}
+                onLogout={onLogout}
+                className={shell.profile}
+                orgName={orgContext?.orgName ?? session?.orgId ?? null}
+                theme={theme}
+                onToggleTheme={onToggleTheme}
+                onOpenLocale={onOpenLocale}
+                onOpenLicense={onOpenLicense}
+              />
             )}
           </div>
         </header>
