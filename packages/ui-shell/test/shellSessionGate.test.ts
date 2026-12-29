@@ -77,7 +77,7 @@ describe('② `ShellSessionView`：会话类型解耦', () => {
   it('MRP 形状（`SessionInfo` 全字段）渲染：显示名 / 中文角色 / 组织都在（不裸出原始角色键）', () => {
     const html = shellHtml();
     expect(html).toContain('管理员');
-    expect(html).toContain('组织：default');
+    expect(html).toContain('default'); // 批37：组织短名（去前缀）
     expect(html).not.toContain('未登录');
     // 角色以中文业务名显示（触发器副行），不再把 role key `admin` 直接拼上屏
     expect(html).toMatch(/>管理员</);

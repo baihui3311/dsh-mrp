@@ -297,7 +297,7 @@ function useWidthBreakpoint(): 'wide' | 'medium' | 'narrow' {
  * 组织上下文渲染（决策 4）。
  *
  * 三档，**诚实优先**：
- *  1. 未传 `orgContext` → 与改造前完全一致（`组织：{session.orgId}` 徽标）；
+ *  1. 未传 `orgContext` → 与改造前完全一致（组织徽标，批37 精简为短名）；
  *  2. 传了但只读（个人版单组织 / 选项未取到 / 无 `onChange`）→ 徽标文案不变，**不渲染下拉**；
  *  3. 传了且可切（企业版多组织）→ 渲染 `<select>`，选项文案取服务端可见集合。
  *
@@ -317,7 +317,7 @@ export function OrgContextBadge({
   if (!orgContext) {
     return (
       <Badge tone="neutral" className={className}>
-        组织：{sessionOrgId ?? '未选择'}
+        {sessionOrgId ?? '未选择'}
       </Badge>
     );
   }
@@ -330,7 +330,7 @@ export function OrgContextBadge({
   if (!switchable) {
     return (
       <Badge tone="neutral" className={className}>
-        组织：{currentLabel}
+        {currentLabel}
         {orgContext.readOnly === true ? '（单组织）' : ''}
       </Badge>
     );
@@ -343,7 +343,7 @@ export function OrgContextBadge({
   return (
     <span className={className}>
       <label className="mrp-shell__org-switch">
-        <span className="mrp-shell__org-switch-label">组织：</span>
+        <span className="mrp-shell__org-switch-label" aria-hidden="true" />
         <select
           value={currentId}
           disabled={orgContext.busy === true}

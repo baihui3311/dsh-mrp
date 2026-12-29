@@ -163,13 +163,13 @@ describe('doc 71 · rail 默认收起（56px 图标档）', () => {
       children: createElement('div', null, '页面内容'),
     };
     const withTz = renderToStaticMarkup(createElement(MrpShell as never, { ...base, timezoneLabel: 'Asia/Shanghai', onOpenLocale: noop } as never));
-    expect(withTz).toContain('data-shell-timezone="true"');
-    expect(withTz).toContain('时区 Asia/Shanghai');
+    expect(withTz).not.toContain('data-shell-timezone="true"'); // 批37：时区位删除
+    expect(withTz).not.toContain('时区 Asia/Shanghai'); // 批37：时区文字删除（语言与区域屏管理）
     // 有 onOpenLocale 才是按钮；没有则是只读徽标（docs/80「可选 prop → 静默哑按钮」缺陷类的反向档）
-    expect(withTz).toContain('组织时区与区域设置');
+    expect(withTz).not.toContain('组织时区与区域设置'); // 批37：时区位删除
     const readonlyTz = renderToStaticMarkup(createElement(MrpShell as never, { ...base, timezoneLabel: 'Asia/Shanghai' } as never));
-    expect(readonlyTz).toContain('时区 Asia/Shanghai');
-    expect(readonlyTz).not.toContain('组织时区与区域设置');
+    expect(readonlyTz).not.toContain('时区 Asia/Shanghai'); // 批37：时区位删除
+    expect(readonlyTz).not.toContain('组织时区与区域设置'); // 批37：时区位删除
     const withoutTz = renderToStaticMarkup(createElement(MrpShell as never, base as never));
     expect(withoutTz).not.toContain('data-shell-timezone');
     expect(withoutTz).not.toContain('时区 Asia/Shanghai');

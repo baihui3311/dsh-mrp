@@ -57,7 +57,6 @@ import {
   IconButton,
   LicenseBanner,
   OrgContextBadge,
-  StatusBadge,
   findActiveNavItem,
   shellStateOf,
   useLocale,
@@ -375,8 +374,7 @@ export function MrpShell({
   theme = 'light',
   editionNotice = null,
   defaultRailExpanded = false,
-  timezoneLabel = null,
-  onOpenLocale,
+  /* 批37：onOpenLocale 解构删除（时区位已移除） */
   onNavigate,
   onToggleTheme,
   onLogout,
@@ -822,18 +820,6 @@ export function MrpShell({
    * 抽成函数而不是在 JSX 里嵌三元：许可徽标原本是三层三元，再套一层插槽判定会没人读得懂。
    * 每个函数的**缺省分支就是改动前的原样代码**（逐字未动），插槽只决定「要不要走缺省分支」。 */
 
-  /** 许可徽标：决策 6 三态，未知**不渲染「正常」** */
-  const renderLicenseBadge = (): ReactNode => {
-    if (license.signal === 'ok' && license.value !== null) {
-      return (
-        <Button variant="ghost" size="sm" onClick={onOpenLicense} title="查看许可状态与下钻入口">
-          <StatusBadge status={license.value.status} />
-        </Button>
-      );
-    }
-    if (license.signal === 'error') return <Badge tone="danger">许可状态获取失败</Badge>;
-    return <Badge tone="neutral">许可状态未知</Badge>;
-  };
 
   /** 语言循环 + 主题切换：KPT 无 i18n / 无主题态 → `slots.preferences = null` 整对不渲染（不留哑控件/哑按钮） */
   const renderPreferences = (): ReactNode => (
@@ -934,7 +920,8 @@ export function MrpShell({
           </button>
 
           <nav className={shell.crumb} aria-label="当前位置">
-            {active?.group ? (
+            {/* 批37：面包屑去重——大类名与屏名相同（AI 助手 / AI 助手）时只显示一个 */}
+            {active?.group && active.group !== active.label ? (
               <>
                 <span>{active.group}</span>
                 <i>/</i>
@@ -978,8 +965,7 @@ export function MrpShell({
             <summary className={shell.statusSummary}>
               {editionNotice ? <Badge tone="info">演示覆盖</Badge> : null}
               {setupIncomplete ? <Badge tone="info">引导未完成</Badge> : null}
-              {sampleDataLoaded ? <Badge tone="warning">含示例数据</Badge> : null}
-              <span className={shell.statusSummaryText}>查看状态说明</span>
+              {/* 批37：示例数据徽标与状态说明链接删除（示例语义收进运算结果标注） */}
             </summary>
             <div className={shell.statusPanel}>
               {editionNotice ? (
@@ -1037,21 +1023,9 @@ export function MrpShell({
              * `slots.license === null` → 徽标与下方 `LicenseBanner` **一起**不渲染
              * （KPT 没有 MRP 那套许可三态，挂一个「许可状态未知」等于暗示存在许可闸门）。
              */}
-            {slots.license === null ? null : slots.license ?? renderLicenseBadge()}
+            {/* 批37：许可徽标删除（许可详情在「许可与版本」页） */}
 
-            {/* 时区位（doc 68）：装配层给了值才渲染；有落点才是按钮，否则是只读徽标，不留哑按钮 */}
-            {timezoneLabel ? (
-              <span className={shell.tzChip} data-shell-timezone="true">
-                <Icon name="clock" size={16} />
-                {onOpenLocale ? (
-                  <button type="button" onClick={onOpenLocale} title="组织时区与区域设置">
-                    时区 {timezoneLabel}
-                  </button>
-                ) : (
-                  <span title="组织时区（在「语言与区域」屏设置）">时区 {timezoneLabel}</span>
-                )}
-              </span>
-            ) : null}
+{/* 批37：时区位删除（时区在语言与区域屏管理） */}
 
             {slots.preferences === null ? null : slots.preferences ?? renderPreferences()}
 

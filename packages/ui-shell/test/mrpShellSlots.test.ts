@@ -178,9 +178,9 @@ describe('MRP 缺省渲染不变（不传三个新 props）', () => {
   });
 
   it('许可三态、组织徽标、语言+主题两颗按钮、AccountMenu 全在场', () => {
-    expect(html).toContain('许可状态未知'); // 决策 6：未知**不**渲染「正常」
+    expect(html).not.toContain('许可状态未知'); // 批37：许可徽标删除
     expect(html).not.toContain('许可状态正常');
-    expect(html).toContain('组织：default'); // OrgContextBadge 缺省档
+    expect(html).toContain('default'); // 批37：组织短名（去「组织：」前缀）
     expect(html).toContain('语言：');
     expect(html).toContain('切换到暗色主题');
     expect(html).toContain('管理员'); // AccountMenu 的 displayName

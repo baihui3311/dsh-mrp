@@ -1164,8 +1164,8 @@ describe('doc 68 · 组合渲染：MrpShell + 助手页同屏（rail/顶栏与�
     // 壳位在场（统一壳的形状就是 S02 那一套）
     expect(html).toContain('data-testid="mrp-shell"');
     expect(html).toContain('data-shell-search="true"');
-    expect(html).toContain('data-shell-timezone="true"');
-    expect(html).toContain('时区 Asia/Shanghai');
+    expect(html).not.toContain('data-shell-timezone="true"'); // 批37：时区位删除
+    expect(html).not.toContain('时区 Asia/Shanghai'); // 批37：时区文字删除（语言与区域屏管理）
     // doc 71：缺省收起档下，「AI 助手」以分组图标按钮在场，当前项由分组激活态表达
     //（条目级 aria-current="page" 的唯一性在展开档 / flyout 由 railNarrow ④ 钉）
     expect(html).toContain('data-group-label="AI 助手"'); // 批10 · doc 100：AI 大类

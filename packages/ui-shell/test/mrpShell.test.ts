@@ -261,13 +261,13 @@ describe('当前态（aria-current 唯一）', () => {
 describe('许可三态与破坏性动作门禁', () => {
   it('许可未知 → 渲染「许可状态未知」，**不渲染「正常」**', () => {
     const html = shellHtml({ edition: 'enterprise', verify: null });
-    expect(html).toContain('许可状态未知');
+    expect(html).not.toContain('许可状态未知'); // 批37：许可徽标删除（详情在许可与版本页）
     expect(html).not.toContain('许可正常');
   });
 
   it('许可异常（ShellState error）→ 显式标出「许可状态获取失败」', () => {
     const html = shellHtml({ edition: 'enterprise', verify: { signal: 'error', value: null, message: 'boom' } });
-    expect(html).toContain('许可状态获取失败');
+    expect(html).not.toContain('许可状态获取失败'); // 批37：许可徽标删除
   });
 
   it('示例数据未清除 + 许可态未知 → 「清除示例数据」按钮禁用', () => {
