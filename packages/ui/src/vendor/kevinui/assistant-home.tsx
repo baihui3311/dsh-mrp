@@ -72,6 +72,12 @@ export type AssistantHomeScreenProps = Pick<AppShellProps, "onNavigate" | "works
   readonly contentOnly?: boolean;
   readonly prompts?: readonly { label: string; icon?: IconSvgElement }[][];
   readonly onSendMessage?: (text: string) => void;
+  /** 批36：composer placeholder（缺省 = 原装英文演示文案；宿主传中文） */
+  readonly placeholder?: string;
+  /** 批36：关闭 composer 内置演示假件（模型选择器 / Work in a folder / Connect apps） */
+  readonly hideComposerDemo?: boolean;
+  /** 批36：隐藏权限徽标（Full access 演示） */
+  readonly hideApproval?: boolean;
 };
 
 /** Prepared answers – picked by a keyword in the prompt; replace with your model's answer */
@@ -158,6 +164,9 @@ export function AssistantHomeScreen({
   contentOnly,
   prompts: promptsProp,
   onSendMessage,
+  placeholder,
+  hideComposerDemo = false,
+  hideApproval = false,
   ...props
 }: AssistantHomeScreenProps) {
   // 批22（doc 114）：接线模式——中央区不包 AppShell、prompts 覆盖、发送走宿主链；缺省 = 原演示行为
@@ -210,7 +219,13 @@ export function AssistantHomeScreen({
         {phase !== "chat" && title !== false && <h1 className="ui-as-start__title">{title ?? `${greeting()} What's next on your list?`}</h1>}
         <div ref={slot} className="ui-as-start__composer">
           {/* The library's Chat Composer (clean); while an answer is still being written, a new message waits its turn */}
-          <ChatComposer onSend={(text) => !chat.busy && send(text)} placeholder={phase === "chat" ? "Reply…" : "Help me brainstorm ideas for…"} {...(phase === "chat" ? { tray: false } : { foot: <ComposerTray loading={loading} /> })} />
+          <ChatComposer
+            onSend={(text) => !chat.busy && send(text)}
+            placeholder={phase === "chat" ? "Reply…" : (placeholder ?? "Help me brainstorm ideas for…")}
+            hideApproval={hideApproval}
+            {...(hideComposerDemo === true ? { models: [], folders: [], apps: [] } : {})}
+            {...(phase === "chat" ? { tray: false } : { foot: <ComposerTray loading={loading} /> })}
+          />
         </div>
         {phase !== "chat" && below && <div className="ui-as-start__below">{below}</div>}
         {phase !== "chat" && !below && loading && (

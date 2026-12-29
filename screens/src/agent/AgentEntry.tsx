@@ -75,12 +75,7 @@ export function AgentEntryView({
       ) : null}
       <AssistantHomeScreen
         contentOnly
-        title={
-          <>
-            <span className="ui-ov-brand">BHMRP 计划助手</span>
-            {title ?? '你好——今天想先弄清楚哪件事？'}
-          </>
-        }
+        title={title ?? '你好——今天想先弄清楚哪件事？'}
         user={userName?.trim() ? { name: userName.trim() } : undefined}
         onNavigate={() => undefined}
         loading={false}
@@ -92,6 +87,9 @@ export function AgentEntryView({
           { label: '重新运算并告诉我变了什么' },
           { label: '导出缺料清单' },
         ]]}
+        placeholder="问计划、缺料、交期"
+        hideComposerDemo
+        hideApproval
         onSendMessage={(text) => {
           // 批33 · C-02：发送走宿主真实链；链上异常在此显式暴露（不吞错、不伪成功）
           if (!canAsk) return;

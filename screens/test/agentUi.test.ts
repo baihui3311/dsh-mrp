@@ -610,14 +610,16 @@ describe('AgentEntryView SSR：新会话入口（Composer / 4 建议 / 上下文
     onAttach: () => undefined,
   };
 
-  it('批22 原装接线：brand 行 + 原装标题（问候并入）+ composer + prompts；Entry 单测未挂 overview ⇒ 卡片不在', () => {
+  it('批22 原装接线：原装标题（问候并入，批36 删 brand 大标题）+ composer + prompts；Entry 单测未挂 overview ⇒ 卡片不在', () => {
     const html = renderToStaticMarkup(createElement(AgentEntryView, baseProps));
     // 原装 title（接线后由 Workspace 传中文问候并入）
     expect(html).toContain('ui-as-start__title');
     expect(html).toContain('你好，陈计划——今天想先弄清楚哪件事？');
     expect(html).toContain('ui-as-start__composer');
-    expect(html).toContain('ui-ov-brand'); // 品牌行（BHMRP 计划助手）
-    expect(html).toContain('BHMRP 计划助手');
+    // 批36 · 标题修复：brand 大标题与问候行拼接退役（用户测试实锤连成一行大 h1）——
+    // 问候单行居中保留，h1 结构单一；产品标识如需保留走 composer 上方小徽标（后续视觉批）
+    expect(html).not.toContain('ui-ov-brand');
+    expect(html).not.toContain('BHMRP 计划助手');
     // quick prompts 由原装 chips 结构承载（4 条，点击＝发送，无 data-sends）
     expect((html.match(/class="ui-as-chip"/g) ?? []).length).toBe(4); // prompts 接线：4 条中文快捷提问
     expect(html).toContain('本周哪些料会影响交期？');

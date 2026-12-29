@@ -55,6 +55,11 @@ export type ChatComposerProps = {
   /** The approval mode to start with */
   approval?: ApprovalMode;
   onApprovalChange?: (mode: ApprovalMode) => void;
+  /**
+   * 批36：隐藏权限徽标（`Full access` 等演示模式未对接真实权限体系）——
+   * 缺省 false = 原装行为不变；true 时不渲染审批按钮（宿主启用）。
+   */
+  hideApproval?: boolean;
   /** "Learn more" in the approval menu */
   onLearnMore?: () => void;
   /** Folders in the "Work in a folder" picker – an empty list leaves the picker out */
@@ -144,6 +149,7 @@ export function ChatComposer({
   onModelChange,
   onAttach,
   approval: firstApproval = "ask",
+  hideApproval = false,
   onApprovalChange,
   onLearnMore,
   folders = defaultFolders,
@@ -404,6 +410,7 @@ export function ChatComposer({
               >
                 <PlusIcon />
               </button>
+              {!hideApproval && (
               <button
                 ref={approvalButton}
                 type="button"
@@ -422,6 +429,7 @@ export function ChatComposer({
                   <span className="ui-ccc__approval-text">{mode.label}</span>
                 </span>
               </button>
+              )}
             </div>
 
             <div className="ui-ccc__swap">

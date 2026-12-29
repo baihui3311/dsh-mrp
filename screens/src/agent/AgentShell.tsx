@@ -181,7 +181,6 @@ export function AgentShell({
         </nav>
 
         <div className="mrp-agent-side-sep" />
-        <div className="mrp-agent-side-label">工作区</div>
         <nav className="mrp-agent-workspace" aria-label="工作区入口">
           {AGENT_WORKSPACE_LINKS.map((link) => (
             <a
