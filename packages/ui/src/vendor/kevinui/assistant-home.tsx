@@ -74,7 +74,7 @@ export type AssistantHomeScreenProps = Pick<AppShellProps, "onNavigate" | "works
   readonly onSendMessage?: (text: string) => void;
   /** 批36：composer placeholder（缺省 = 原装英文演示文案；宿主传中文） */
   readonly placeholder?: string;
-  /** 批36：关闭 composer 内置演示假件（模型选择器 / Work in a folder / Connect apps） */
+  /** 批36：关闭 composer 内置演示假件（模型选择器与链接器演示件） */
   readonly hideComposerDemo?: boolean;
   /** 批36：隐藏权限徽标（Full access 演示） */
   readonly hideApproval?: boolean;
@@ -597,64 +597,18 @@ export function Composer({
 }
 
 /** The gray tray's row under the input: pick a folder to work in, and connect apps */
-export function ComposerTray({ loading }: {
+export function ComposerTray(_props: {
   /** While the connected apps load: their logos are gray placeholders and the menu waits */
   loading?: boolean;
 } = {}) {
-  const [folder, setFolder] = useState<string | null>(null);
-  const [apps, setApps] = useState<string[]>(["Gmail"]);
-  const toggleIn = (list: string[], item: string) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
+  /* 批36b：folder / apps 演示状态删除（tray 只保留样式与自定义 foot 槽位） */
   return (
     <div className="ui-as-composer__tray">
       {/* Its styles live with the composer's – hoisted once, whichever renders first */}
       <style href="ui-screen-composer" precedence="default">
         {composerCss}
       </style>
-      {defaultProjects.length > 0 && (
-        <Dropdown
-          title="Work in a folder"
-          items={[
-            ...defaultProjects.map((name) => ({ label: name, icon: FolderOpenIcon, checked: folder === name, onSelect: () => setFolder(folder === name ? null : name) })),
-          ]}
-          trigger={({ open, toggle }) => (
-            <button type="button" className="ui-as-tray-link" aria-haspopup="menu" aria-expanded={open} onClick={toggle}>
-              <FolderMark />
-              <span title={folder ?? undefined}>{folder ?? "Work in a folder"}</span>
-            </button>
-          )}
-        />
-      )}
-      {loading ? (
-        <span className="ui-as-tray-link ui-as-tray-link--apps ui-ahs-apps" data-skel="" role="status" aria-busy="true" aria-label="Loading apps">
-          Connect apps
-          <span className="ui-as-apps">
-            {[0, 1, 2].map((i) => (
-              <Skeleton key={i} width={13} height={13} radius="50%" />
-            ))}
-          </span>
-        </span>
-      ) : (
-        <Dropdown
-          align="end"
-          title="Apps"
-          items={appLogos.map(({ name, Logo }) => ({
-            label: name,
-            logo: <Logo />,
-            checked: apps.includes(name),
-            onSelect: () => setApps((list) => toggleIn(list, name)),
-          }))}
-          trigger={({ open, toggle }) => (
-            <button type="button" className="ui-as-tray-link ui-as-tray-link--apps" aria-haspopup="menu" aria-expanded={open} onClick={toggle}>
-              Connect apps
-              <span className="ui-as-apps" aria-hidden="true">
-                <GmailLogo />
-                <SlackLogo />
-                <ClickUpLogo />
-              </span>
-            </button>
-          )}
-        />
-      )}
+      {/* 批36b：tray 内文件夹与 apps 演示件删除（MRP 无此功能） */}
     </div>
   );
 }
@@ -672,7 +626,7 @@ function FileName({ name }: { name: string }) {
   );
 }
 
-/* A folder in two blues – its tab on top, the open front below – for "Work in a folder" */
+/* 批36b：文件夹图标随演示件移除 */
 const FolderMark = () => (
   <svg className="ui-as-tray-link__folder" viewBox="0 0 67 67" fill="none" aria-hidden="true">
     <path d="M11.17 15.35v15.36h44.67v-6.98c0-3.86-3.13-6.98-6.98-6.98H33.5l-3.93-5.89a5.58 5.58 0 0 0-4.64-2.49h-6.78c-3.86 0-6.98 3.13-6.98 6.98Z" fill="#00A1FF" />
@@ -681,7 +635,7 @@ const FolderMark = () => (
   </svg>
 );
 
-/* Brand marks (Gmail, Slack, ClickUp) for the "Connect apps" shortcut */
+/* 批36b：品牌图标随 apps 演示件移除 */
 /** Unique ids for gradients, so several logos on one page don't clash */
 const useSvgId = () => "lg" + useId().replace(/[^a-zA-Z0-9_-]/g, "");
 
@@ -821,7 +775,7 @@ const ClickUpLogo = () => {
   );
 };
 
-/** The apps "Connect apps" offers, each with its logo */
+/** 批36b：apps 清单随演示件移除 */
 const appLogos = [
   { name: "Gmail", Logo: GmailLogo },
   { name: "Slack", Logo: SlackLogo },
@@ -1056,3 +1010,7 @@ const composerCss = /* css */ `
   .ui-as-tray-link { height: 32px; }
 }
 `;
+void FolderOpenIcon; /* 批36b：演示件删除后无引用 */
+void defaultProjects; /* 批36b：演示件删除后无引用 */
+void FolderMark; /* 批36b：演示件删除后无引用 */
+void appLogos; /* 批36b：演示件删除后无引用 */

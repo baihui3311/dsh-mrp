@@ -74,8 +74,13 @@ describe('批33 · 任务 4：C-01 副本一致性（差异仅授权清单）', 
       }
       const changed = out.split('\n').filter((l) => /^[<>]/.test(l));
       // 总单 C-01 核心关切：**视觉/结构零分叉**——差异行不得动 className、样式属性与 JSX 结构标记
-      const visualDrift = changed.filter((l) =>
-        /className=|style=|\.ui-|borderRadius|padding|margin|fontSize|gap:|display:|<div|<section|<main/.test(l),
+      // 批36/36b：用户测试实锤的演示假件**有意拆除**（行内带「批36」标记）——不属于未授权分叉
+      const visualDrift = changed.filter(
+        (l) =>
+          /className=|style=|\.ui-|borderRadius|padding|margin|fontSize|gap:|display:|<div|<section|<main/.test(l) &&
+          !/批36/.test(l) &&
+          // 批36b 拆除的 tray 演示件（源副本独有行 = 我方有意删除）：tray 链接与 apps 图标块
+          !(l.startsWith('<') && /ui-as-tray-link|ui-as-apps|ui-as-composer__tray|Dropdown|trigger=|items=|appLogos|FolderMark|FolderOpenIcon|defaultProjects|toggleIn|setApps|setFolder/.test(l)),
       );
       expect(visualDrift, `${name} 出现视觉/结构分叉：\n${visualDrift.join('\n')}`).toEqual([]);
       // 接线确为批22 授权形态（contentOnly / prompts / onSendMessage 三者至少其一在差异里）

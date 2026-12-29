@@ -33,6 +33,20 @@ describe('批36 · 首屏假件清理', () => {
     }
   });
 
+  it('⑤ 批36b：composer 内部硬编码假件字串清零（vendor + screens 全仓）', () => {
+    const files = [
+      'packages/ui/src/vendor/kevinui/chat-composer-clean.tsx',
+      'packages/ui/src/vendor/kevinui/assistant-home.tsx',
+      'screens/src/agent/vendor/affectui/chat-composer.tsx',
+      'screens/src/agent/AgentComposer.tsx',
+    ];
+    for (const f of files) {
+      const src = read(f);
+      expect(src, `${f} 仍含 Work in a folder`).not.toContain('Work in a folder');
+      expect(src, `${f} 仍含 Connect apps`).not.toContain('Connect apps');
+    }
+  });
+
   it('③ 渲染路径上英文 placeholder 不再硬编码回潮（assistant-home 透传 props）', () => {
     const home = read('packages/ui/src/vendor/kevinui/assistant-home.tsx');
     expect(home).toContain('placeholder={placeholder');

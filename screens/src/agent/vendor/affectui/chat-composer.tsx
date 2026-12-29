@@ -16,13 +16,13 @@ import {
 
 /*
  * Chat Composer – a single self-contained file.
- * The white card sits on a gray layer whose last row holds "Work in a folder" on the left and "Connect apps" on the right.
+ * The white card sits on a gray layer whose last row holds the optional folder/app row (MRP: 批36b 已移除——无此功能).
  * Icons are inline SVGs and the styles are injected below, so no extra files are needed.
  */
 
 type Step = "idle" | "loading" | "done";
 
-/** An app under "Connect apps" – its brand mark shows in the row and in the menu */
+/** 批36b：apps 展示件已移除（MRP 无此功能），类型保留供接口兼容 */
 export type ChatApp = {
   id: string;
   name: string;
@@ -54,13 +54,13 @@ export type ChatComposerProps = {
   /** The plus button only reports the click – open your own file or folder picker here */
   onAttach?: () => void;
   onRequestApproval?: () => void;
-  /** Folders in the "Work in a folder" picker – an empty list leaves the picker out */
+  /** 批36b：文件夹选择器已移除（MRP 无此功能）；传空数组即不渲染 */
   folders?: string[];
   /** The folder to start in */
   folder?: string;
   /** A folder was picked – null when the picked one was picked again to leave it */
   onFolderChange?: (folder: string | null) => void;
-  /** Apps in the "Connect apps" menu; the first three show their marks in the row */
+  /** 批36b：apps 菜单已移除（MRP 无此功能）；传空数组即不渲染 */
   apps?: ChatApp[];
   /** Ids of the apps that are connected to start with */
   connectedApps?: string[];
@@ -101,7 +101,7 @@ export function ChatComposer({
   onModelChange,
   onAttach,
   onRequestApproval,
-  folders = defaultFolders,
+  /* 批36b：folders 演示件已移除（props 可选项保留，未解构） */
   folder: firstFolder,
   onFolderChange,
   apps = defaultApps,
@@ -178,6 +178,7 @@ export function ChatComposer({
 
   // Picking the folder you're in leaves it again
   const pickFolder = (name: string) => {
+  void pickFolder; /* 批36b：演示件删除后无引用 */
     const next = folder === name ? null : name;
     setFolder(next);
     setMenu(null);
@@ -188,6 +189,7 @@ export function ChatComposer({
 
   // Each app connects or disconnects on its own
   const toggleApp = (id: string) => {
+  void toggleApp; /* 批36b：演示件删除后无引用 */
     const on = !connected.includes(id);
     const next = on ? [...connected, id] : connected.filter((x) => x !== id);
     setConnected(next);
@@ -309,45 +311,7 @@ export function ChatComposer({
         {/* The gray layer: its last row under the card holds the folder to work in and the apps */}
         <div className="ui-chat-composer__tray">
           <div className="ui-chat-composer__foot">
-            {folders.length > 0 && (
-              <button
-                ref={folderButton}
-                type="button"
-                className="ui-chat-composer__row ui-chat-composer__row--folder"
-                aria-haspopup="listbox"
-                aria-expanded={menu === "folder"}
-                onClick={() => toggleMenu("folder")}
-                onKeyDown={openOnArrow("folder")}
-              >
-                <span className="ui-chat-composer__icon ui-chat-composer__icon--folder" aria-hidden="true">
-                  <FolderIcon />
-                </span>
-                {/* A long folder name shortens first – the full name is in the tooltip and the menu */}
-                <span className="ui-chat-composer__label ui-chat-composer__folder-name" title={folder ?? undefined} dir="auto">
-                  {folder ?? "Work in a folder"}
-                </span>
-              </button>
-            )}
-            {apps.length > 0 && (
-              <button
-                ref={appsButton}
-                type="button"
-                className="ui-chat-composer__row ui-chat-composer__row--apps"
-                aria-haspopup="menu"
-                aria-expanded={menu === "apps"}
-                onClick={() => toggleMenu("apps")}
-                onKeyDown={openOnArrow("apps")}
-              >
-                <span className="ui-chat-composer__label">Connect apps</span>
-                <span className="ui-chat-composer__logos" aria-hidden="true">
-                  {apps.slice(0, 3).map((app) => (
-                    <span key={app.id} className="ui-chat-composer__logo">
-                      <app.Logo />
-                    </span>
-                  ))}
-                </span>
-              </button>
-            )}
+            {/* 批36b：folder/app 演示行删除（MRP 无此功能） */}
           </div>
         </div>
 
@@ -508,32 +472,8 @@ export function ChatComposer({
             onClose={closeMenu(modelButton)}
           />
         )}
-        {folders.length > 0 && (
-          <PopMenu
-            open={menu === "folder"}
-            label="Work in a folder"
-            title="Work in a folder"
-            align="start"
-            rows={folders.map((name) => ({ id: name, label: name, icon: <FolderLineIcon />, checked: name === folder }))}
-            anchor={folderButton}
-            container={body}
-            onPick={pickFolder}
-            onClose={closeMenu(folderButton)}
-          />
-        )}
-        {apps.length > 0 && (
-          <PopMenu
-            open={menu === "apps"}
-            role="menu"
-            label="Apps"
-            title="Apps"
-            rows={apps.map((app) => ({ id: app.id, label: app.name, icon: <app.Logo />, checked: connected.includes(app.id) }))}
-            anchor={appsButton}
-            container={body}
-            onPick={toggleApp}
-            onClose={closeMenu(appsButton)}
-          />
-        )}
+        {/* 批36b：文件夹选择器删除（MRP 无此功能） */}
+        {/* 批36b：apps 菜单删除（MRP 无此功能） */}
       </section>
       <p className="ui-chat-composer__sr-only" aria-live="polite">
         {status}
@@ -898,40 +838,8 @@ const ArrowUpIcon = () => (
   </svg>
 );
 
-const FolderIcon = () => (
-  <svg viewBox="0 0 67 67" fill="none" aria-hidden="true">
-    <path
-      d="M11.1704 15.3527V30.7069H55.837V23.7277C55.837 19.8732 52.7123 16.7485 48.8578 16.7485H33.5037L29.5778 10.8598C28.5423 9.30649 26.799 8.37352 24.9322 8.37352H18.1495C14.295 8.37352 11.1704 11.4982 11.1704 15.3527Z"
-      fill="#00A1FF"
-    />
-    <path
-      d="M33.5037 16.7485L29.5778 10.8598C28.5423 9.30649 26.799 8.37352 24.9322 8.37352H18.1495C14.295 8.37352 11.1704 11.4982 11.1704 15.3527V30.7068H55.837V23.7277C55.837 19.8732 52.7123 16.7485 48.8578 16.7485H33.5037ZM33.5037 16.7485H23.7328"
-      stroke="#00A1FF"
-      strokeWidth="4.1875"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-    <path
-      opacity="0.4"
-      d="M6.59197 42.3758C5.54336 37.1185 5.01906 34.4899 6.50878 32.7085C6.6081 32.5899 6.71315 32.4751 6.82359 32.3646C8.47975 30.71 11.4107 30.71 17.2725 30.71H49.7312C55.5931 30.71 58.5238 30.71 60.1801 32.3646C60.2904 32.4751 60.3957 32.5899 60.495 32.7085C61.9847 34.4899 61.4604 37.1185 60.4118 42.3758C58.9041 49.9348 58.15 53.7144 55.3073 56.0363C55.1133 56.1945 54.9134 56.3467 54.7076 56.4921C51.6932 58.6266 47.4792 58.6266 39.0506 58.6266H27.9531C19.5246 58.6266 15.3104 58.6266 12.296 56.4921C12.0904 56.3467 11.8904 56.1945 11.6965 56.0363C8.85353 53.7144 8.09969 49.9348 6.59197 42.3758Z"
-      fill="#929292"
-    />
-    <path
-      d="M6.59197 42.3758C5.54336 37.1185 5.01906 34.4899 6.50878 32.7085C6.6081 32.5899 6.71315 32.4751 6.82359 32.3646C8.47975 30.71 11.4107 30.71 17.2725 30.71H49.7312C55.5931 30.71 58.5238 30.71 60.1801 32.3646C60.2904 32.4751 60.3957 32.5899 60.495 32.7085C61.9847 34.4899 61.4604 37.1185 60.4118 42.3758C58.9041 49.9348 58.15 53.7144 55.3073 56.0363C55.1133 56.1945 54.9134 56.3467 54.7076 56.4921C51.6932 58.6266 47.4792 58.6266 39.0506 58.6266H27.9531C19.5246 58.6266 15.3104 58.6266 12.296 56.4921C12.0904 56.3467 11.8904 56.1945 11.6965 56.0363C8.85353 53.7144 8.09969 49.9348 6.59197 42.3758Z"
-      fill="#3CC7FF"
-      stroke="#3CC7FF"
-      strokeWidth="4.1875"
-    />
-  </svg>
-);
 
 /* A plain line folder for the rows of the folder picker */
-const FolderLineIcon = () => (
-  <svg viewBox="0 0 24 24" {...line} aria-hidden="true">
-    <path d="M3 7.5C3 6.1 4.1 5 5.5 5H9.2C9.9 5 10.5 5.3 11 5.8L12.2 7H18.5C19.9 7 21 8.1 21 9.5V16.5C21 17.9 19.9 19 18.5 19H5.5C4.1 19 3 17.9 3 16.5V7.5Z" />
-    <path d="M3 10H21" />
-  </svg>
-);
 
 /** Unique ids for gradients, so several composers on one page don't clash */
 const useSvgId = () => "ui-cc" + useId().replace(/[^a-zA-Z0-9_-]/g, "");
@@ -1759,7 +1667,7 @@ const css = /* css */ `
   transition: opacity 160ms ease-out;
 }
 
-/* A small heading above the rows, e.g. "Work in a folder" */
+/* 批36b：分组标题组件保留（选择器已移除） */
 .ui-chat-composer__menu-title {
   padding: calc(24 * var(--u)) calc(48 * var(--u)) calc(12 * var(--u));
   font-size: calc(44 * var(--u));
@@ -1976,3 +1884,7 @@ const css = /* css */ `
     drop-shadow(0 calc(4 * var(--u)) calc(10 * var(--u)) rgba(0, 0, 0, 0.35));
 }
 `;
+
+
+
+

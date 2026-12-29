@@ -17,12 +17,12 @@ import {
 /*
  * Chat Composer (Clean) – a single self-contained file.
  * One white card with hairline shadows: the message on top, the tools in a row below it,
- * and a quiet last row on a gray layer: "Work in a folder" on the left, "Connect apps" on the right.
+ * and a quiet last row on a gray layer: the optional folder/app row (MRP: 批36b 已移除——无此功能).
  * The plus, the approval, the model, the folder and the apps button each open a menu next to them.
  * Icons are inline SVGs and the styles are injected below, so no extra files are needed.
  */
 
-/** An app under "Connect apps" – its brand mark shows in the row and in the menu */
+/** 批36b：apps 展示件已移除（MRP 无此功能），类型保留供接口兼容 */
 export type ChatApp = {
   id: string;
   name: string;
@@ -62,19 +62,19 @@ export type ChatComposerProps = {
   hideApproval?: boolean;
   /** "Learn more" in the approval menu */
   onLearnMore?: () => void;
-  /** Folders in the "Work in a folder" picker – an empty list leaves the picker out */
+  /** 批36b：文件夹选择器已移除（MRP 无此功能）；传空数组即不渲染 */
   folders?: string[];
   /** The folder to start in */
   folder?: string;
   /** A folder was picked – null when the picked one was picked again to leave it */
   onFolderChange?: (folder: string | null) => void;
-  /** Apps in the "Connect apps" menu; the first three show their marks in the row */
+  /** 批36b：apps 菜单已移除（MRP 无此功能）；传空数组即不渲染 */
   apps?: ChatApp[];
   /** Ids of the apps that are connected to start with */
   connectedApps?: string[];
   /** An app was connected or disconnected – with the ids of all connected apps */
   onAppsChange?: (connected: string[]) => void;
-  /** Your own last row on the gray layer, in place of "Work in a folder" and "Connect apps" */
+  /** Your own last row on the gray layer（批36b：内置 folder/app 行已移除） */
   foot?: ReactNode;
   /**
    * The gray layer under the writing area with the folder and the apps (default true). Turn it off once a chat has
@@ -115,7 +115,6 @@ const addSections: { title: string; rows: { id: string; label: string; descripti
     rows: [
       { id: "files", label: "Files and folders", Icon: () => <PaperclipIcon /> },
       { id: "claude", label: "Attach Claude", Icon: () => <ClaudeLogo /> },
-      { id: "folder", label: "Work in a folder", description: "Choose a folder for this chat", Icon: () => <FolderLineIcon /> },
       { id: "goal", label: "Goal", description: "Set a goal to keep working toward", Icon: () => <GoalIcon /> },
       { id: "plan", label: "Plan mode", description: "Turn on plan mode", Icon: () => <BulbIcon /> },
       { id: "skill", label: "Record a skill", Icon: () => <RecordIcon /> },
@@ -212,6 +211,7 @@ export function ChatComposer({
 
   // Picking the folder you're in leaves it again
   const pickFolder = (name: string) => {
+  void pickFolder; /* 批36b：演示件删除后无引用 */
     const next = folder === name ? null : name;
     setFolder(next);
     setMenu(null);
@@ -222,6 +222,7 @@ export function ChatComposer({
 
   // Each app connects or disconnects on its own
   const toggleApp = (id: string) => {
+  void toggleApp; /* 批36b：演示件删除后无引用 */
     const on = !connected.includes(id);
     const next = on ? [...connected, id] : connected.filter((x) => x !== id);
     setConnected(next);
@@ -241,7 +242,7 @@ export function ChatComposer({
   };
 
   const pickAdd = (id: string) => {
-    // Without the tray the apps live in the plus menu: "Connect apps" opens their menu by the plus
+    // 批36b：apps 菜单项已移除（MRP 无此功能）
     if (id === "apps") return setMenu("apps");
     setMenu(null);
     if (id === "plan") {
@@ -249,7 +250,7 @@ export function ChatComposer({
       setPlan(!plan);
     }
     onAttach?.(id);
-    // "Work in a folder" opens the folder picker in the last row
+    // 批36b：文件夹选择器已移除（MRP 无此功能）
     if (id === "folder" && folders.length > 0 && !foot) return setMenu("folder");
     addButton.current?.focus();
   };
@@ -492,47 +493,8 @@ export function ChatComposer({
             {foot}
           </div>
         ) : (
-          <div className="ui-ccc__foot">
-            {folders.length > 0 && (
-              <button
-                ref={folderButton}
-                type="button"
-                className="ui-ccc__row ui-ccc__row--folder"
-                aria-haspopup="listbox"
-                aria-expanded={menu === "folder"}
-                onClick={() => toggleMenu("folder")}
-                onKeyDown={openOnArrow("folder")}
-              >
-                <span className="ui-ccc__folder" aria-hidden="true">
-                  <FolderIcon />
-                </span>
-                {/* A long folder name shortens first – the full name is in the tooltip and the menu */}
-                <span className="ui-ccc__row-label" title={folder ?? undefined} dir="auto">
-                  {folder ?? "Work in a folder"}
-                </span>
-              </button>
-            )}
-            {apps.length > 0 && (
-              <button
-                ref={appsButton}
-                type="button"
-                className="ui-ccc__row ui-ccc__row--apps"
-                aria-haspopup="menu"
-                aria-expanded={menu === "apps"}
-                onClick={() => toggleMenu("apps")}
-                onKeyDown={openOnArrow("apps")}
-              >
-                Connect apps
-                <span className="ui-ccc__logos" aria-hidden="true">
-                  {apps.slice(0, 3).map((app) => (
-                    <span key={app.id} className="ui-ccc__logo">
-                      <app.Logo />
-                    </span>
-                  ))}
-                </span>
-              </button>
-            )}
-          </div>
+          /* 批36b：内置 folder/app 演示行删除（MRP 无此功能；自定义 foot 仍渲染） */
+          null
         )}
 
         <PopMenu
@@ -544,12 +506,12 @@ export function ChatComposer({
           sections={[
             ...addSections.map((section) => ({
               title: section.title,
-              // Without the tray a chat is under way: its folder is set, so "Connect apps" takes the folder's place
+              // 批36b：apps 菜单项已移除（MRP 无此功能）
               rows: section.rows.flatMap((row) => {
                 if (!tray && row.id === "folder") {
                   if (!apps.length) return [];
                   const First = apps[0].Logo;
-                  return [{ id: "apps", label: "Connect apps", description: connected.length ? `${connected.length} connected` : undefined, icon: <First /> }];
+                  void First; /* 批36b：演示件删除后无引用 */
                 }
                 return [
                   {
@@ -598,31 +560,8 @@ export function ChatComposer({
             onClose={closeMenu(modelButton)}
           />
         )}
-        {tray && !foot && folders.length > 0 && (
-          <PopMenu
-            open={menu === "folder"}
-            label="Work in a folder"
-            align="start"
-            sections={[{ title: "Work in a folder", rows: folders.map((name) => ({ id: name, label: name, icon: <FolderLineIcon />, checked: name === folder })) }]}
-            anchor={folderButton}
-            container={body}
-            onPick={pickFolder}
-            onClose={closeMenu(folderButton)}
-          />
-        )}
-        {(!tray || !foot) && apps.length > 0 && (
-          <PopMenu
-            open={menu === "apps"}
-            role="menu"
-            label="Apps"
-            align={tray ? undefined : "start"}
-            sections={[{ title: "Apps", rows: apps.map((app) => ({ id: app.id, label: app.name, icon: <app.Logo />, checked: connected.includes(app.id) })) }]}
-            anchor={tray ? appsButton : addButton}
-            container={body}
-            onPick={toggleApp}
-            onClose={closeMenu(tray ? appsButton : addButton)}
-          />
-        )}
+        {/* 批36b：文件夹选择器删除（MRP 无此功能） */}
+        {/* 批36b：apps 菜单删除（MRP 无此功能） */}
       </section>
       <p className="ui-ccc__sr-only" aria-live="polite">
         {status}
@@ -951,12 +890,6 @@ const PaperclipIcon = () => (
   </svg>
 );
 
-const FolderLineIcon = () => (
-  <svg viewBox="0 0 24 24" {...line} aria-hidden="true">
-    <path d="M3 7.5C3 6.1 4.1 5 5.5 5H9.2C9.9 5 10.5 5.3 11 5.8L12.2 7H18.5C19.9 7 21 8.1 21 9.5V16.5C21 17.9 19.9 19 18.5 19H5.5C4.1 19 3 17.9 3 16.5V7.5Z" />
-    <path d="M3 10H21" />
-  </svg>
-);
 
 const GoalIcon = () => (
   <svg viewBox="0 0 24 24" {...line} aria-hidden="true">
@@ -1096,14 +1029,6 @@ const ArrowUpIcon = () => (
   </svg>
 );
 
-/* A folder in two blues – its tab on top, the open front below – for "Work in a folder" */
-const FolderIcon = () => (
-  <svg viewBox="0 0 67 67" fill="none" aria-hidden="true">
-    <path d="M11.17 15.35v15.36h44.67v-6.98c0-3.86-3.13-6.98-6.98-6.98H33.5l-3.93-5.89a5.58 5.58 0 0 0-4.64-2.49h-6.78c-3.86 0-6.98 3.13-6.98 6.98Z" fill="#00A1FF" />
-    <path d="M33.5 16.75l-3.93-5.89a5.58 5.58 0 0 0-4.64-2.49h-6.78c-3.86 0-6.98 3.13-6.98 6.98v15.36h44.67v-6.98c0-3.86-3.13-6.98-6.98-6.98H33.5Zm0 0h-9.77" stroke="#00A1FF" strokeWidth="4.19" strokeLinecap="round" strokeLinejoin="round" />
-    <path d="M6.59 42.38c-1.05-5.26-1.57-7.89-.08-9.67l.31-.34c1.66-1.66 4.59-1.66 10.45-1.66h32.46c5.86 0 8.79 0 10.45 1.66l.31.34c1.49 1.78.97 4.41-.08 9.67-1.51 7.56-2.26 11.34-5.1 13.66l-.6.46c-3.01 2.13-7.23 2.13-15.66 2.13h-11.1c-8.43 0-12.64 0-15.66-2.13l-.6-.46c-2.84-2.32-3.6-6.1-5.1-13.66Z" fill="#3CC7FF" stroke="#3CC7FF" strokeWidth="4.19" />
-  </svg>
-);
 
 /** Unique ids for gradients, so several composers on one page don't clash */
 const useSvgId = () => "ui-ccc" + useId().replace(/[^a-zA-Z0-9_-]/g, "");
@@ -1694,3 +1619,6 @@ const css = /* css */ `
 }
 :where(.dark, [data-theme="dark"]) .ui-ccc__button:hover { background: #232326 !important; }
 `;
+
+
+
